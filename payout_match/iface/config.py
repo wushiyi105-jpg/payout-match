@@ -2,6 +2,7 @@
 
 PRODUCT = {
   "name": "Payout Match",
+  "scope": "local",
   "slug": "payout-match",
   "pkg": "payout_match",
   "cn": "回款对账",

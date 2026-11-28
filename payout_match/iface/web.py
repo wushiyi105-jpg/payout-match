@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import csv
 import io
-import json
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -14,39 +13,53 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from payout_match.adapters.db import init_db, store
+from payout_match.adapters.model_api import OpenAICompatibleClient
+from payout_match.app.assistant import generate_draft
 from payout_match.app.service import execute
 from payout_match.domain.reconcile import DomainError
 from payout_match.iface.config import PRODUCT
+from payout_match.iface.settings_store import SettingsError, SettingsStore
+from payout_match.ports.model_client import ModelClient, ModelError
 
 ROOT = Path(__file__).resolve().parents[2]
 SETTINGS_PATH = ROOT / "data" / "settings.json"
+SLUG = PRODUCT.get("slug") or PRODUCT.get("repo") or "payout-match"
+KIND = PRODUCT.get("kind") or SLUG
+settings_store = SettingsStore(SETTINGS_PATH)
 TEMPLATES = Jinja2Templates(directory=str(ROOT / "templates"))
 TEMPLATES.env.globals["p"] = PRODUCT
 
-app = FastAPI(title="Payout Match")
+app = FastAPI(title=PRODUCT["name"])
 app.mount("/static", StaticFiles(directory=str(ROOT / "static")), name="static")
 init_db()
 
 
 def load_settings() -> dict[str, Any]:
-    defaults = {"display_name": "本机用户", "unit": "件"}
-    data = json.loads(SETTINGS_PATH.read_text("utf-8")) if SETTINGS_PATH.exists() else {}
-    return {**defaults, **data}
+    return settings_store.read()
 
 
-def load_ai() -> dict[str, Any]:
-    data = json.loads(SETTINGS_PATH.read_text("utf-8")) if SETTINGS_PATH.exists() else {}
-    ai = data.get("ai", {})
-    key = ai.get("api_key", "")
-    return {"base_url": ai.get("base_url", ""), "model": ai.get("model", ""),
-            "key_mask": ("••••" + key[-4:]) if key else "未保存"}
+def save_settings(display_name: str, unit: str) -> None:
+    settings_store.save_profile(display_name, unit)
 
 
-def save_settings(**patch: Any) -> None:
-    data = json.loads(SETTINGS_PATH.read_text("utf-8")) if SETTINGS_PATH.exists() else {}
-    data.update(patch)
-    SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    SETTINGS_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2), "utf-8")
+def build_model_client(config: dict[str, str]) -> ModelClient:
+    return OpenAICompatibleClient(
+        config["base_url"],
+        config["model"],
+        config["api_key"],
+        ROOT / "prompts" / f"{SLUG}_extract.md",
+    )
+
+
+def _save_draft(text: str) -> dict[str, Any]:
+    config = settings_store.ai_config()
+    if config is None:
+        raise SettingsError("尚未保存完整的 Base URL、模型名和 Key")
+    draft = generate_draft(text, build_model_client(config), PRODUCT["fields"], config["model"])
+    draft_id = uuid4().hex[:12]
+    store.save("assistant-draft", "draft", draft["fields"], draft, draft_id)
+    draft["draft_id"] = draft_id
+    return draft
 
 
 def values(request: Request) -> dict[str, str]:
@@ -156,21 +169,21 @@ def _markdown(rec: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
-@app.get("/app/assistant", response_class=HTMLResponse)
-def assistant(request: Request):
-    return TEMPLATES.TemplateResponse(request, "assistant.html", {"proposal": None, "text": ""})
+@app.get("/app/assistant")
+def assistant_page(request: Request):
+    return TEMPLATES.TemplateResponse(request, "assistant.html", {"p": PRODUCT, "ai": settings_store.ai_view(), "text": "", "proposal": None, "draft_id": "", "error": ""})
 
 
-@app.post("/app/assistant", response_class=HTMLResponse)
-async def assistant_run(request: Request, text: str = Form("")):
-    from payout_match.domain.reconcile import assistant_proposal
-    proposal = assistant_proposal(text)
-    draft_id = None
-    fields = {k: str(v) for k, v in proposal.get("fields", {}).items()}
-    record_id = "draft-" + uuid4().hex[:8]
-    store.save("assistant-draft", "draft", fields, {"summary": "AI 草稿", "title": "字段草稿", "metrics": [], "sections": []}, record_id)
-    draft_id = record_id
-    return TEMPLATES.TemplateResponse(request, "assistant.html", {"proposal": proposal, "text": text, "draft_id": draft_id})
+@app.post("/app/assistant")
+def assistant_run(request: Request, text: str = Form("")):
+    ai = settings_store.ai_view()
+    try:
+        draft = _save_draft(text)
+    except SettingsError as exc:
+        return TEMPLATES.TemplateResponse(request, "assistant.html", {"p": PRODUCT, "ai": ai, "text": text, "proposal": None, "draft_id": "", "error": str(exc)})
+    except ModelError as exc:
+        return TEMPLATES.TemplateResponse(request, "assistant.html", {"p": PRODUCT, "ai": ai, "text": text, "proposal": None, "draft_id": "", "error": exc.message})
+    return TEMPLATES.TemplateResponse(request, "assistant.html", {"p": PRODUCT, "ai": ai, "text": text, "proposal": draft, "draft_id": draft["draft_id"], "error": ""})
 
 
 @app.get("/app/me", response_class=HTMLResponse)
@@ -178,28 +191,47 @@ def me(request: Request):
     return TEMPLATES.TemplateResponse(request, "me.html", {"settings": load_settings()})
 
 
-@app.get("/app/settings", response_class=HTMLResponse)
+@app.get("/app/settings")
 def settings_page(request: Request):
-    return TEMPLATES.TemplateResponse(request, "settings.html", {"settings": load_settings(), "ai": load_ai()})
+    return TEMPLATES.TemplateResponse(request, "settings.html", {"p": PRODUCT, "settings": load_settings(), "ai": settings_store.ai_view()})
 
 
 @app.post("/app/settings")
 def save_profile(display_name: str = Form("本机用户"), unit: str = Form("件")):
-    save_settings(display_name=display_name, unit=unit)
+    save_settings(display_name, unit)
     return RedirectResponse("/app/settings", status_code=303)
+
+
+@app.get("/app/settings/ai")
+def ai_settings_page(request: Request, saved: int = 0):
+    return TEMPLATES.TemplateResponse(request, "settings_ai.html", {"p": PRODUCT, "ai": settings_store.ai_view(), "error": "", "saved": bool(saved)})
 
 
 @app.post("/app/settings/ai")
 def save_ai(base_url: str = Form(""), model: str = Form(""), api_key: str = Form("")):
-    data = json.loads(SETTINGS_PATH.read_text("utf-8")) if SETTINGS_PATH.exists() else {}
-    ai = data.get("ai", {})
-    ai.update({"base_url": base_url, "model": model})
-    if api_key.strip():
-        ai["api_key"] = api_key.strip()
-    data["ai"] = ai
-    SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    SETTINGS_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2), "utf-8")
-    return RedirectResponse("/app/settings", status_code=303)
+    settings_store.save_ai(base_url, model, api_key)
+    return RedirectResponse("/app/settings/ai?saved=1", status_code=303)
+
+
+@app.post("/app/settings/ai/test")
+def test_ai(request: Request):
+    config = settings_store.ai_config()
+    if config is None:
+        return TEMPLATES.TemplateResponse(request, "settings_ai.html", {"p": PRODUCT, "ai": settings_store.ai_view(), "error": "先保存 Base URL、模型名和 Key，再测试", "saved": False})
+    try:
+        build_model_client(config).test_connection()
+    except (ModelError, SettingsError) as exc:
+        message = exc.message if isinstance(exc, ModelError) else str(exc)
+        settings_store.mark_test(False, message)
+        return TEMPLATES.TemplateResponse(request, "settings_ai.html", {"p": PRODUCT, "ai": settings_store.ai_view(), "error": message, "saved": False})
+    settings_store.mark_test(True)
+    return RedirectResponse("/app/settings/ai?saved=1", status_code=303)
+
+
+@app.post("/app/settings/ai/delete-key")
+def delete_ai_key():
+    settings_store.delete_key()
+    return RedirectResponse("/app/settings/ai?saved=1", status_code=303)
 
 
 @app.get("/help", response_class=HTMLResponse)

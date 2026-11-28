@@ -9,6 +9,10 @@
     <div class="steps">{% for step in p.steps %}<span><b>0{{ loop.index }}</b>{{ step }}</span>{% endfor %}</div>
   </section>
 
+  {% if records %}
+<section class="current-strip"><div><span class="eyebrow">最近处理</span><b>{{ records[0].summary }}</b></div><span class="muted">{{ records[0].created_at[:10] }}</span></section>
+{% endif %}
+
   <div class="workspace">
     <section class="pad">
       {% if error %}<div class="alert">{{ error }}</div>{% endif %}
@@ -21,14 +25,15 @@
             <label class="field"><span>{{ f.label }}</span><textarea name="{{ f.name }}" rows="{{ f.rows|default(4) }}" placeholder="{{ f.placeholder|default('') }}">{{ values.get(f.name,'') }}</textarea></label>
           {% endif %}
         {% endfor %}
-        <div class="actionline"><button class="btn" type="submit">{{ p.action }}</button><button class="btn ghost" type="button" id="fill-sample">填入样例</button></div>
+        <div class="actionline"><button class="btn" type="submit">{{ p.action }}</button><button class="btn ghost" type="button" id="fill-sample">填入样例</button>
+        <a class="btn ghost" href="/app/assistant">让 AI 帮我填</a></div>
         <p class="fine">结果由本地规则复算；样例和真实资料都保留在记录里，可区分。</p>
       </form>
     </section>
 
     <aside class="side">
       <span class="eyebrow">最近处理</span>
-      {% if records %}
+{% if records %}
         {% for r in records %}
           <a class="recent" href="/app/records/{{ r.id }}"><b>{{ r.summary[:52] }}</b><span>{{ r.created_at[:16].replace('T',' ') }}</span></a>
         {% endfor %}

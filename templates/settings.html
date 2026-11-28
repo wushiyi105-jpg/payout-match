@@ -1,22 +1,24 @@
 {% extends "base.html" %}
 {% block title %}设置 · {{ p.name }}{% endblock %}
 {% block body %}
-<main class="shell narrow">
-  <section class="hero small"><span class="rule">设置</span><h1>本机身份与模型接入</h1><p class="deck">这是本地单机版：身份和偏好保存在本机。模型 Key 只在服务端保存，界面只显示掩码。</p></section>
-  <section class="pad">
+<section class="pagehead">
+  <p class="eyebrow">本机设置</p>
+  <h1>先确认称呼和单位。</h1>
+  <p class="lede">这些设置只保存在本机 data/settings.json；模型 Key 单独加密，不写进这个文件的可读字段。</p>
+</section>
+<section class="grid two">
+  <article class="card">
+    <h2>工作资料</h2>
     <form method="post" action="/app/settings">
-      <label class="field"><span>使用者名称</span><input name="display_name" value="{{ settings.display_name }}" placeholder="本机用户"></label>
-      <label class="field"><span>默认币种/单位</span><input name="unit" value="{{ settings.unit }}" placeholder="元 / 件"></label>
-      <button class="btn" type="submit">保存设置</button>
+      <label>显示名<input name="display_name" value="{{ settings.display_name }}"></label>
+      <label>默认单位<input name="unit" value="{{ settings.unit }}"></label>
+      <div class="actionline"><button class="btn" type="submit">保存</button></div>
     </form>
-    <h3>模型接入（可选）</h3>
-    <form method="post" action="/app/settings/ai">
-      <label class="field"><span>API Base URL</span><input name="base_url" value="{{ ai.base_url }}" placeholder="https://api.example.com/v1"></label>
-      <label class="field"><span>模型名</span><input name="model" value="{{ ai.model }}" placeholder="gpt-4o-mini"></label>
-      <label class="field"><span>API Key（保存后只显示掩码）</span><input name="api_key" type="password" value="" placeholder="{{ ai.key_mask|default('未保存') }}"></label>
-      <div class="actionline"><button class="btn" type="submit">保存模型配置</button><a class="btn ghost" href="/app/assistant">去助手页</a></div>
-      <p class="fine">未接模型时仍可用本地规则和手工输入；不会用开发者的 Key 代跑。</p>
-    </form>
-  </section>
-</main>
+  </article>
+  <article class="card">
+    <div class="cardhead"><h2>模型连接</h2><a class="textlink" href="/app/settings/ai">打开模型设置</a></div>
+    <p class="muted">{% if ai.configured %}已配置 {{ ai.model }}{% if ai.verified %}，已验证{% endif %}。{% else %}尚未配置完整。{% endif %}</p>
+    <p class="muted">Key 以 Fernet 密文保存，页面只显示末四位。</p>
+  </article>
+</section>
 {% endblock %}
