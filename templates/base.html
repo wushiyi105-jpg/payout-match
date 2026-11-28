@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}{{ p.name }}{% endblock %}</title>
+<link rel="stylesheet" href="/static/app.css">
+<style>:root{--bg:{{ p.theme.bg }};--surface:{{ p.theme.surface }};--ink:{{ p.theme.ink }};--muted:{{ p.theme.muted }};--line:{{ p.theme.line }};--accent:{{ p.theme.accent }};--accent2:{{ p.theme.accent2 }};--radius:{{ p.theme.radius }};--body:{{ p.theme.font }};--display:{{ p.theme.serif }}}</style>
+</head>
+<body data-layout="{{ p.layout|default('split') }}">
+<header class="top">
+  <a class="brand" href="/"><span class="mark">{{ p.name }}</span><span class="kick">{{ p.kicker }}</span></a>
+  <nav>
+    <a href="/app">工作台</a><a href="/app/records">记录</a><a href="/app/assistant">AI 助手</a><a href="/help">帮助</a>
+  </nav>
+</header>
+{% block body %}{% endblock %}
+<footer class="foot"><span>{{ p.name }} · v0.1.0</span><span>本地单机 · 数据留在本机</span></footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

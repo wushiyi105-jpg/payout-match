@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ p.name }} · {{ p.kicker }}{% endblock %}
+{% block body %}
+<main class="landing">
+  <section class="hero">
+    <span class="rule">{{ p.kicker }}</span>
+    <h1>{{ p.headline }}</h1>
+    <p class="deck">{{ p.deck }}</p>
+    <div class="steps">{% for step in p.steps %}<span><b>0{{ loop.index }}</b>{{ step }}</span>{% endfor %}</div>
+    <div class="cta-row"><a class="btn" href="/app">{{ p.action }}</a><a class="btn ghost" href="/app">打开工作台</a></div>
+  </section>
+  <section class="proof">
+    <span class="eyebrow">真实样例的结果</span>
+    <h2>{{ sample.title }}</h2>
+    <p>{{ sample.summary }}</p>
+    <div class="metrics">{% for m in sample.metrics %}<div class="metric {{ m.tone }}"><span>{{ m.label }}</span><b>{{ m.value }}</b></div>{% endfor %}</div>
+    {% for section in sample.sections[:1] %}
+      <div class="mini-table"><table><thead><tr>{% for c in section.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead><tbody>{% for row in section.rows %}<tr>{% for v in row %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+    {% endfor %}
+    <p class="fine">这是本地种子数据的实际输出，不是效果图。</p>
+  </section>
+</main>
+{% endblock %}

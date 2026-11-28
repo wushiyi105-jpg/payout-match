@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}AI 助手 · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell narrow">
+  <section class="hero small"><span class="rule">AI 助手 · 草稿优先</span><h1>让 AI 先填一遍，再自己确认</h1><p class="deck">它只提出字段候选和来源；金额、日期、排程和数量由本地规则复算，正式保存仍走原来的表单。</p></section>
+  <section class="pad">
+    <form method="post" action="/app/assistant">
+      <label class="field"><span>把原始说明贴进来</span><textarea name="text" rows="8" placeholder="粘贴单据、备注或需求说明；没有模型 Key 时走本地规则。">{{ text }}</textarea></label>
+      <div class="actionline"><button class="btn" type="submit">生成字段草稿</button><a class="btn ghost" href="/app/settings/ai">模型设置</a></div>
+    </form>
+    {% if proposal %}
+      <div class="draftbox">
+        <span class="eyebrow">字段候选 · {{ proposal.source|default('本地规则') }}</span>
+        {% for k, v in proposal.fields.items() %}<label class="kv"><b>{{ k }}</b><span>{{ v }}</span></label>{% endfor %}
+        {% for note in proposal.notes %}<p class="fine">{{ note }}</p>{% endfor %}
+        {% if draft_id %}<a class="btn" href="/app?draft={{ draft_id }}">带着草稿去工作台</a>{% endif %}
+      </div>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

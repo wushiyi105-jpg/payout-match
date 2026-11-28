@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}{{ rec.result.title }}{% endblock %}
+{% block body %}
+<main class="shell">
+  <section class="hero small">
+    <a class="backlink" href="/app">← 回到工作台</a>
+    <span class="rule">{{ p.kicker }} · {{ rec.created_at[:16].replace('T',' ') }}</span>
+    <h1>{{ rec.result.title }}</h1>
+    <p class="deck">{{ rec.result.summary }}</p>
+  </section>
+  <div class="workspace detail">
+    <section class="pad result-body">
+      <div class="metrics">{% for m in rec.result.metrics %}<div class="metric {{ m.tone }}"><span>{{ m.label }}</span><b>{{ m.value }}</b></div>{% endfor %}</div>
+      {% for section in rec.result.sections %}
+        <section class="sect">
+          <h3>{{ section.heading }}</h3>
+          {% if section.type == 'table' %}
+            <div class="mini-table"><table><thead><tr>{% for c in section.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead><tbody>{% for row in section.rows %}<tr>{% for v in row %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+          {% elif section.type == 'list' %}
+            <ul class="bullet">{% for item in section["items"] %}<li>{{ item }}</li>{% endfor %}</ul>
+          {% else %}<p>{{ section.text }}</p>{% endif %}
+        </section>
+      {% endfor %}
+      <details class="source"><summary>查看本次输入（可复核）</summary>{% for k, v in rec.fields.items() %}<label class="kv"><b>{{ k }}</b><span>{{ v }}</span></label>{% endfor %}</details>
+    </section>
+    <aside class="side actions">
+      <a class="btn" href="/app/records/{{ rec.id }}.md">导出 Markdown</a>
+      <a class="btn ghost" href="/app/records/{{ rec.id }}.csv">导出 CSV</a>
+      <a class="btn ghost" href="/app">再跑一单</a>
+      <p class="fine">下载文件由同一份计算结果生成。</p>
+    </aside>
+  </div>
+</main>
+{% endblock %}
