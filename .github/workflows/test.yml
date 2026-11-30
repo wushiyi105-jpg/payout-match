@@ -106,3 +106,16 @@ jobs:
             ghcr.io/wushiyi105-jpg/payout-match:0.1.3
             ghcr.io/wushiyi105-jpg/payout-match:sha-${{ github.sha }}
             ghcr.io/wushiyi105-jpg/payout-match:latest
+      - name: container health
+        run: |
+          docker run -d --name payout-smoke -p 18000:8000 ghcr.io/wushiyi105-jpg/payout-match:0.1.3
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:18000/health; then
+              echo
+              break
+            fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:18000/health
+          docker logs payout-smoke
+          docker stop payout-smoke
