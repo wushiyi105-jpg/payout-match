@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}结算批次 · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell">
+  <section class="pagehead">
+    <div><span class="rule">导入来源</span><h1>结算批次</h1><p class="lede">每个批次对应一份平台结算和一份银行流水；重复导入不会新增第二份。</p></div>
+    <a class="btn" href="/app/imports/new">导入新批次</a>
+  </section>
+  <section class="panel">
+    {% if data.views %}
+    <div class="tablewrap">
+      <table class="data-table">
+        <thead><tr><th>批次</th><th>平台</th><th>导入来源</th><th class="num">平台应到</th><th class="num">银行到账</th><th class="num">差额</th><th class="num">未平</th><th>状态</th><th></th></tr></thead>
+        <tbody>
+        {% for v in data.views %}
+          <tr>
+            <td><b>{{ v.batch.label }}</b><br><span class="muted">{{ v.batch.account }}</span></td>
+            <td>{{ v.batch.platform }}<br><span class="muted">{{ v.batch.timezone }}</span></td>
+            <td><span class="mono">{{ v.batch.platform_source }}</span><br><span class="mono">{{ v.batch.bank_source }}</span></td>
+            <td class="num">¥{{ v.summary.platform_due_text }}</td>
+            <td class="num">¥{{ v.summary.bank_total_text }}</td>
+            <td class="num"><b>¥{{ v.summary.difference_text }}</b></td>
+            <td class="num">{{ v.summary.open_count }}</td>
+            <td><span class="pill {{ 'closed' if v.batch.status == 'closed' else ('good' if v.summary.open_count == 0 else 'warn') }}">{{ '已关批' if v.batch.status == 'closed' else ('已平' if v.summary.open_count == 0 else '待处理') }}</span></td>
+            <td><a class="textlink" href="/app/batches/{{ v.batch.id }}">打开 →</a></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<p class="empty">还没有结算批次。</p>{% endif %}
+  </section>
+</main>
+{% endblock %}

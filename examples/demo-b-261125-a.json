@@ -1,0 +1,79 @@
+{
+  "totals": {
+    "batch_count": 2,
+    "open_count": 8,
+    "difference_minor": 31800,
+    "difference_text": "318.00",
+    "platform_due_minor": 49550,
+    "platform_due_text": "495.50",
+    "bank_total_minor": 81350,
+    "bank_total_text": "813.50",
+    "matched_count": 2
+  },
+  "batch": "b-261125-a",
+  "summary": {
+    "line_count": 3,
+    "bank_count": 3,
+    "matched_count": 1,
+    "matched_bank_count": 1,
+    "pending_line_count": 1,
+    "pending_bank_count": 2,
+    "refund_count": 1,
+    "ignored_line_count": 0,
+    "ignored_bank_count": 0,
+    "platform_due_minor": 19250,
+    "platform_due_text": "192.50",
+    "bank_total_minor": 32050,
+    "bank_total_text": "320.50",
+    "matched_minor": 12800,
+    "matched_text": "128.00",
+    "open_platform_minor": 6450,
+    "open_platform_text": "64.50",
+    "open_bank_minor": 19250,
+    "open_bank_text": "192.50",
+    "refund_minor": 1200,
+    "refund_text": "12.00",
+    "difference_minor": 12800,
+    "difference_text": "128.00",
+    "open_count": 3,
+    "can_close": false
+  },
+  "unresolved": [
+    {
+      "kind": "platform",
+      "kind_label": "平台净额",
+      "target_id": "ln-261125-002",
+      "ref": "O-1002",
+      "amount_minor": 6450,
+      "amount_text": "64.50",
+      "date": "2026-11-25",
+      "source_row": 3,
+      "status": "有候选",
+      "reason": "有候选到账，待确认"
+    },
+    {
+      "kind": "bank",
+      "kind_label": "银行到账",
+      "target_id": "bk-261125-002",
+      "ref": "O-1001",
+      "amount_minor": 12800,
+      "amount_text": "128.00",
+      "date": "2026-11-25",
+      "source_row": 3,
+      "status": "银行多出",
+      "reason": "银行有到账，平台没有对应净额"
+    },
+    {
+      "kind": "bank",
+      "kind_label": "银行到账",
+      "target_id": "bk-261125-003",
+      "ref": "O-1002",
+      "amount_minor": 6450,
+      "amount_text": "64.50",
+      "date": "2026-11-25",
+      "source_row": 4,
+      "status": "待确认",
+      "reason": "有候选到账，待确认"
+    }
+  ]
+}

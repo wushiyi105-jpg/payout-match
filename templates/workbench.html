@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}待平差异 · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell">
+  <section class="pagehead workhead">
+    <div>
+      <span class="rule">今日对账台</span>
+      <h1>待平差异</h1>
+      <p class="lede">先看两边总额和未平项，再进单批逐笔接受或标差异。差额不是“差不多”，每一分都要有来源。</p>
+    </div>
+    <div class="head-actions">
+      <a class="btn" href="/app/imports/new">导入结算</a>
+      <a class="btn ghost" href="/app/batches">全部批次</a>
+    </div>
+  </section>
+
+  <section class="balance-grid" aria-label="对账总览">
+    <article class="balance-card wide">
+      <span class="eyebrow">差额合计</span>
+      <b class="bigmoney">¥{{ data.totals.difference_text }}</b>
+      <span class="muted">银行到账减平台应到；正数表示银行多，负数表示银行少。</span>
+    </article>
+    <article class="balance-card"><span class="eyebrow">待核对</span><b>{{ data.totals.open_count }}</b><span>平台 + 银行</span></article>
+    <article class="balance-card"><span class="eyebrow">平台应到</span><b>¥{{ data.totals.platform_due_text }}</b><span>{{ data.totals.batch_count }} 个批次</span></article>
+    <article class="balance-card"><span class="eyebrow">银行到账</span><b>¥{{ data.totals.bank_total_text }}</b><span>已导入流水合计</span></article>
+  </section>
+
+  <div class="split-layout">
+    <section class="panel">
+      <div class="panelhead">
+        <h2>批次进度</h2>
+        <span class="muted">{{ data.totals.matched_count }} 笔已匹配</span>
+      </div>
+      {% if data.views %}
+      <div class="batch-list">
+        {% for v in data.views %}
+        <a class="batch-card" href="/app/batches/{{ v.batch.id }}">
+          <div class="batch-main">
+            <span class="pill {{ 'closed' if v.batch.status == 'closed' else ('good' if v.summary.open_count == 0 else 'warn') }}">{{ '已关批' if v.batch.status == 'closed' else ('已平' if v.summary.open_count == 0 else '待处理') }}</span>
+            <h3>{{ v.batch.label }}</h3>
+            <p class="muted">{{ v.batch.account }} · {{ v.batch.platform }} · {{ v.batch.timezone }}</p>
+          </div>
+          <div class="batch-numbers">
+            <span><em>平台应到</em><b>¥{{ v.summary.platform_due_text }}</b></span>
+            <span><em>银行</em><b>¥{{ v.summary.bank_total_text }}</b></span>
+            <span class="diff"><em>差额</em><b>¥{{ v.summary.difference_text }}</b></span>
+            <span><em>未平</em><b>{{ v.summary.open_count }}</b></span>
+          </div>
+          <span class="batch-arrow">打开双边台 →</span>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty-state"><b>还没有结算批次</b><p>导入平台结算和银行流水后，这里会出现双边对照。</p><a class="btn" href="/app/imports/new">导入第一份</a></div>
+      {% endif %}
+      <div class="rules-strip">
+        <span class="eyebrow">不自动替你决定</span>
+        <div class="rules-grid">
+          <div><b>同额多笔不合并</b><span>同日同额的两笔到账，必须由你选定匹配哪一笔。</span></div>
+          <div><b>退款行不用到账</b><span>平台净额为负的退款抵扣，不会要求银行再打一次。</span></div>
+          <div><b>关批只锁这一批</b><span>不移动 tag、不删历史；导出未平项仍保留 CSV 原行号。</span></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panel side-panel">
+      <div class="panelhead"><h2>待核对明细</h2><span class="pill warn">{{ data.open_items|length }} 项</span></div>
+      {% if data.open_items %}
+      <div class="open-list">
+        {% for item in data.open_items[:8] %}
+        <a class="open-row" href="/app/batches/{{ item.batch_id }}#item-{{ item.target_id }}">
+          <span class="pill {{ item.kind }}">{{ item.kind_label }}</span>
+          <b>{{ item.ref }}</b>
+          <span class="num">¥{{ item.amount_text }}</span>
+          <span class="muted">第 {{ item.source_row }} 行 · {{ item.reason }}</span>
+        </a>
+        {% endfor %}
+      </div>
+      {% if data.open_items|length > 8 %}<a class="textlink" href="/app/batches">还有 {{ data.open_items|length - 8 }} 项，去看全部 →</a>{% endif %}
+      {% else %}
+      <p class="empty">两边都已平。可以导出留档或继续导入下一批。</p>
+      {% endif %}
+      <div class="action-stack">
+        <a class="btn ghost" href="/app/assistant">让 AI 认表头</a>
+        <a class="btn ghost" href="/app/settings">本机设置</a>
+      </div>
+    </aside>
+  </div>
+</main>
+{% endblock %}

@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}确认列 · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell">
+  <section class="pagehead">
+    <div><a class="backlink" href="/app/imports/new">← 重选文件</a><span class="rule">第 2 步 / 共 2 步</span><h1>确认列与金额单位</h1><p class="lede">系统已猜出列名对应。请对照前 3 行样例行确认；映射错会导致金额或日期读错，确认才会建批次。</p></div>
+  </section>
+  {% if error %}<div class="notice error">{{ error }}</div>{% endif %}
+  {% if preview.platform.missing or preview.bank.missing %}
+  <div class="notice error">
+    识别不完整：{% if preview.platform.missing %}平台缺 {{ preview.platform.missing|join('、') }}{% endif %}{% if preview.platform.missing and preview.bank.missing %}；{% endif %}{% if preview.bank.missing %}银行缺 {{ preview.bank.missing|join('、') }}{% endif %}。请回上一步换一份 CSV，或手动选择正确列后再确认。
+  </div>
+  {% endif %}
+  <section class="import-summary">
+    <div><span class="eyebrow">批次</span><b>{{ preview.meta.label }}</b></div>
+    <div><span class="eyebrow">平台 / 店铺</span><b>{{ preview.meta.platform }} · {{ preview.meta.account }}</b></div>
+    <div><span class="eyebrow">银行账户</span><b>{{ preview.meta.bank_account }}</b></div>
+    <div><span class="eyebrow">金额单位</span><b>{{ '分' if preview.meta.amount_unit == 'cent' else '元' }}</b></div>
+    <div><span class="eyebrow">行数</span><b>平台 {{ preview.platform.row_count }} / 银行 {{ preview.bank.row_count }}</b></div>
+  </section>
+
+  <form method="post" action="/app/imports/commit" class="import-review">
+    <input type="hidden" name="label" value="{{ preview.meta.label }}">
+    <input type="hidden" name="platform" value="{{ preview.meta.platform }}">
+    <input type="hidden" name="account" value="{{ preview.meta.account }}">
+    <input type="hidden" name="bank_account" value="{{ preview.meta.bank_account }}">
+    <input type="hidden" name="currency" value="{{ preview.meta.currency }}">
+    <input type="hidden" name="timezone" value="{{ preview.meta.timezone }}">
+    <input type="hidden" name="amount_unit" value="{{ preview.meta.amount_unit }}">
+    <input type="hidden" name="platform_source" value="{{ preview.platform_source }}">
+    <input type="hidden" name="bank_source" value="{{ preview.bank_source }}">
+    <textarea hidden name="platform_text">{{ preview.platform_text }}</textarea>
+    <textarea hidden name="bank_text">{{ preview.bank_text }}</textarea>
+
+    <section class="ledger-grid review-grid">
+      <article class="panel">
+        <div class="panelhead"><div><span class="eyebrow">平台结算 · {{ preview.platform.row_count }} 行</span><h2>平台列映射</h2></div>{% if preview.platform.missing %}<span class="pill bad">缺 {{ preview.platform.missing|length }} 列</span>{% else %}<span class="pill good">表头齐全</span>{% endif %}</div>
+        <div class="mapping-list">
+          {% for field, label, required in [('order','订单号',true),('net','净额',true),('date','结算日期',true),('batch','平台批次',false),('gross','商品金额',false),('fee','手续费',false),('refund','退款',false)] %}
+          <label class="maprow"><span>{{ label }}{% if required %}<i>*</i>{% endif %}</span>
+            <select name="platform_{{ field }}">
+              <option value="">不映射</option>
+              {% for h in preview.platform.headers %}<option value="{{ h }}" {% if preview.platform.mapping.get(field) == h %}selected{% endif %}>{{ h }}</option>{% endfor %}
+            </select>
+          </label>
+          {% endfor %}
+        </div>
+        <div class="mini-table">
+          <table><thead><tr>{% for h in preview.platform.headers %}<th>{{ h }}</th>{% endfor %}</tr></thead><tbody>
+          {% for row in preview.platform.rows %}<tr>{% for h in preview.platform.headers %}<td>{{ row.get(h,'') }}</td>{% endfor %}</tr>{% endfor %}
+          </tbody></table>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panelhead"><div><span class="eyebrow">银行流水 · {{ preview.bank.row_count }} 行</span><h2>银行列映射</h2></div>{% if preview.bank.missing %}<span class="pill bad">缺 {{ preview.bank.missing|length }} 列</span>{% else %}<span class="pill good">表头齐全</span>{% endif %}</div>
+        <div class="mapping-list">
+          {% for field, label, required in [('ref','订单/摘要',true),('amount','到账金额',true),('date','银行日期',true)] %}
+          <label class="maprow"><span>{{ label }}{% if required %}<i>*</i>{% endif %}</span>
+            <select name="bank_{{ field }}">
+              <option value="">不映射</option>
+              {% for h in preview.bank.headers %}<option value="{{ h }}" {% if preview.bank.mapping.get(field) == h %}selected{% endif %}>{{ h }}</option>{% endfor %}
+            </select>
+          </label>
+          {% endfor %}
+        </div>
+        <div class="mini-table">
+          <table><thead><tr>{% for h in preview.bank.headers %}<th>{{ h }}</th>{% endfor %}</tr></thead><tbody>
+          {% for row in preview.bank.rows %}<tr>{% for h in preview.bank.headers %}<td>{{ row.get(h,'') }}</td>{% endfor %}</tr>{% endfor %}
+          </tbody></table>
+        </div>
+      </article>
+    </section>
+
+    <div class="actionline confirmbar">
+      <button class="btn" type="submit" {% if preview.platform.missing or preview.bank.missing %}disabled{% endif %}>确认导入并建批次</button>
+      <a class="btn ghost" href="/app/imports/new">返回修改文件</a>
+      <span class="fine">同一份 CSV + 同一组确认信息再次提交，会回到原批次，不会重复写入。</span>
+    </div>
+  </form>
+</main>
+{% endblock %}

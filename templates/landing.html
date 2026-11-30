@@ -1,23 +1,62 @@
 {% extends "base.html" %}
-{% block title %}{{ p.name }} · {{ p.kicker }}{% endblock %}
+{% block title %}{{ p.name }} · {{ p.cn }}{% endblock %}
 {% block body %}
 <main class="landing">
   <section class="hero">
     <span class="rule">{{ p.kicker }}</span>
-    <h1>{{ p.headline }}</h1>
+    <h1>{% for line in p.headline_lines %}{% if not loop.first %}<br>{% endif %}{{ line }}{% endfor %}</h1>
     <p class="deck">{{ p.deck }}</p>
-    <div class="steps">{% for step in p.steps %}<span><b>0{{ loop.index }}</b>{{ step }}</span>{% endfor %}</div>
-    <div class="cta-row"><a class="btn" href="/app">{{ p.action }}</a><a class="btn ghost" href="/app">打开工作台</a></div>
+    <div class="steps">
+      {% for step in p.steps %}<span><b>0{{ loop.index }}</b>{{ step }}</span>{% endfor %}
+    </div>
+    <div class="cta-row">
+      <a class="btn" href="/app">打开对账台</a>
+      <a class="btn ghost" href="/app/imports/new">导入两边 CSV</a>
+    </div>
+    <p class="fine">本地单机运行，账目留在本机；样例和真实导入分开保存。</p>
   </section>
+
   <section class="proof">
-    <span class="eyebrow">真实样例的结果</span>
-    <h2>{{ sample.title }}</h2>
-    <p>{{ sample.summary }}</p>
-    <div class="metrics">{% for m in sample.metrics %}<div class="metric {{ m.tone }}"><span>{{ m.label }}</span><b>{{ m.value }}</b></div>{% endfor %}</div>
-    {% for section in sample.sections[:1] %}
-      <div class="mini-table"><table><thead><tr>{% for c in section.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead><tbody>{% for row in section.rows %}<tr>{% for v in row %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
-    {% endfor %}
-    <p class="fine">这是本地种子数据的实际输出，不是效果图。</p>
+    <div class="proof-head">
+      <span class="eyebrow">内置样例的实际结果</span>
+      {% if first %}<span class="pill {{ 'closed' if first.batch.status == 'closed' else ('good' if first.summary.open_count == 0 else 'warn') }}">{{ '已关批' if first.batch.status == 'closed' else ('已平' if first.summary.open_count == 0 else '进行中') }}</span>{% endif %}
+    </div>
+    {% if first %}
+      <h2>{{ first.batch.label }}</h2>
+      <p class="muted">{{ first.batch.account }} · {{ first.batch.platform }} / {{ first.batch.bank_account }}</p>
+      <div class="balance-strip">
+        <div><span>平台应到</span><b>¥{{ first.summary.platform_due_text }}</b></div>
+        <div><span>银行到账</span><b>¥{{ first.summary.bank_total_text }}</b></div>
+        <div class="diff"><span>差额</span><b>¥{{ first.summary.difference_text }}</b></div>
+      </div>
+      <div class="mini-table">
+        <table>
+          <thead><tr><th>平台单号</th><th>净额</th><th>状态</th></tr></thead>
+          <tbody>
+          {% for row in first.lines %}
+            <tr><td>{{ row.line.order_ref }}</td><td class="num">¥{{ row.amount_text }}</td><td><span class="pill {{ row.status }}">{{ row.status_label }}</span></td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="proof-foot">
+        <span>{{ first.summary.open_count }} 项待核对</span>
+        <a href="/app/batches/{{ first.batch.id }}">打开这批 →</a>
+      </div>
+    {% else %}
+      <p>还没有批次。先导入平台结算和银行流水。</p>
+    {% endif %}
+  </section>
+
+  <section class="proof ledger-preview">
+    <span class="eyebrow">它在做什么</span>
+    <h2>一张双边台，四个动作</h2>
+    <ol class="flow">
+      <li><b>导入</b><span>平台结算 CSV + 银行到账 CSV，先出预览。</span></li>
+      <li><b>确认列</b><span>订单号、净额、日期、金额单位由你核对。</span></li>
+      <li><b>逐笔平</b><span>单号先匹配；同额多笔和近似单号留在人工区。</span></li>
+      <li><b>带走</b><span>未平 CSV/Markdown 保留原行号，能回到原始文件。</span></li>
+    </ol>
   </section>
 </main>
 {% endblock %}

@@ -1,24 +1,24 @@
 {% extends "base.html" %}
 {% block title %}设置 · {{ p.name }}{% endblock %}
 {% block body %}
-<section class="pagehead">
-  <p class="eyebrow">本机设置</p>
-  <h1>先确认称呼和单位。</h1>
-  <p class="lede">这些设置只保存在本机 data/settings.json；模型 Key 单独加密，不写进这个文件的可读字段。</p>
-</section>
-<section class="grid two">
-  <article class="card">
-    <h2>工作资料</h2>
-    <form method="post" action="/app/settings">
-      <label>显示名<input name="display_name" value="{{ settings.display_name }}"></label>
-      <label>默认单位<input name="unit" value="{{ settings.unit }}"></label>
-      <div class="actionline"><button class="btn" type="submit">保存</button></div>
-    </form>
-  </article>
-  <article class="card">
-    <div class="cardhead"><h2>模型连接</h2><a class="textlink" href="/app/settings/ai">打开模型设置</a></div>
-    <p class="muted">{% if ai.configured %}已配置 {{ ai.model }}{% if ai.verified %}，已验证{% endif %}。{% else %}尚未配置完整。{% endif %}</p>
-    <p class="muted">Key 以 Fernet 密文保存，页面只显示末四位。</p>
-  </article>
-</section>
+<main class="shell narrow">
+  <section class="pagehead"><div><span class="rule">本机设置</span><h1>本机身份与默认币种。</h1><p class="lede">这些只写入本机 data/settings.json；模型 Key 单独加密，不出现在导出和页面明文里。</p></div></section>
+  <div class="split-layout">
+    <section class="panel">
+      <h2>工作资料</h2>
+      <form method="post" action="/app/settings">
+        <label class="field"><span>显示名</span><input name="display_name" value="{{ settings.display_name }}"></label>
+        <label class="field"><span>默认币种</span><input name="unit" value="{{ settings.unit }}" maxlength="3" placeholder="CNY"></label>
+        <div class="actionline"><button class="btn" type="submit">保存设置</button></div>
+      </form>
+      <p class="fine">保存后刷新仍保留；本机单用户，没有云端账号。</p>
+    </section>
+    <aside class="panel side-panel">
+      <div class="panelhead"><h2>模型连接</h2><a class="textlink" href="/app/settings/ai">打开模型设置</a></div>
+      <p>{% if ai.configured %}<span class="pill {{ 'good' if ai.verified else 'warn' }}">{{ '已验证' if ai.verified else '待验证' }}</span> {{ ai.model }}{% else %}<span class="pill warn">未配置完整</span>{% endif %}</p>
+      <p class="muted">Key 服务端加密，只显示末四位。</p>
+      <p><a class="textlink" href="/app/me">个人主页 →</a></p>
+    </aside>
+  </div>
+</main>
 {% endblock %}

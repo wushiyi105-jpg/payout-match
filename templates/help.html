@@ -2,12 +2,22 @@
 {% block title %}帮助 · {{ p.name }}{% endblock %}
 {% block body %}
 <main class="shell narrow">
-  <section class="hero small"><span class="rule">帮助</span><h1>怎么开始，失败了怎么找回</h1></section>
-  <section class="pad prose">
-    <h3>三步</h3><ol><li>在工作台点「填入样例」，先看一遍结果。</li><li>换成自己的真实单据；错误会指出哪一列、哪一行。</li><li>打开记录页导出 CSV 或 Markdown，带走差异单。</li></ol>
-    <h3>数据在哪</h3><p>默认在 <code>data/{{ p.repo }}.db</code>；可用环境变量改路径。导出的文件由记录页生成，不额外复制隐私字段。</p>
-    <h3>模型没接入</h3><p>AI 助手会退回本地规则建议；所有结果都能在手工表单里改完再保存。模型 Key 由使用者自己配置。</p>
-    <h3>支持</h3><p>在 GitHub 仓开 Issue，附上记录 ID 和复现输入；不要贴 Key 或隐私原文。</p>
+  <section class="pagehead"><div><span class="rule">帮助</span><h1>怎么开始，失败了怎么找回</h1><p class="lede">Payout Match 只做一件事：把平台结算净额和银行到账逐笔对上，把没对上的原样交给你。</p></div></section>
+  <section class="panel prose">
+    <h2>四步</h2>
+    <ol><li>导入平台结算 CSV 和银行流水 CSV，先看列映射与样例行。</li><li>确认金额单位是元还是分、日期列是哪一列。</li><li>在双边台接受匹配或标差异；同一项只能处理一次。</li><li>导出未平 CSV/Markdown，CSV 行号对应上传文件。</li></ol>
+    <h2>数据在哪</h2>
+    <p>默认在 <code>data/payout-match.db</code>；可用环境变量 <code>PAYOUT_MATCH_DB</code> 改路径。原始 CSV 行保存在本机数据库的 raw JSON 中，导出不额外复制隐私字段。</p>
+    <h2>导入失败</h2>
+    <p>缺列、重复订单、金额精度超过两位、净额拆分不一致、非法日期都会拦在预览页，并指出 CSV 行号。修好后重新预览即可，不会留下半成品批次。</p>
+    <h2>重复导入</h2>
+    <p>同一份平台 + 银行 + 同一组确认信息会回到原批次，不新增记录。要另起记录请改批次名称，或先导出留档。</p>
+    <h2>模型没接入</h2>
+    <p>AI 助手只建议列映射，不会自动建批次或改状态。没有模型时在导入页手动选择列；Key 由使用者自己配置，测试连接由使用者主动发起。</p>
+    <h2>支持</h2>
+    <p>在 GitHub 仓开 Issue，附上批次 ID、来源行号和复现输入；不要贴 Key 或隐私原文。</p>
+    <h2 id="project-author">作者与联系</h2>
+    <p>大钊 · GitHub <a href="https://github.com/wushiyi105-jpg">@wushiyi105-jpg</a> · <a href="tel:+8617382987315">17382987315</a></p>
   </section>
 </main>
 {% endblock %}

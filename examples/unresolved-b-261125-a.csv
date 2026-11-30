@@ -1,0 +1,4 @@
+kind,ref,amount,currency,date,source_row,status,reason
+platform,O-1002,64.50,CNY,2026-11-25,3,有候选,有候选到账，待确认
+bank,O-1001,128.00,CNY,2026-11-25,3,银行多出,银行有到账，平台没有对应净额
+bank,O-1002,64.50,CNY,2026-11-25,4,待确认,有候选到账，待确认

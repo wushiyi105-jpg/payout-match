@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}{{ view.batch.label }} · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell">
+  <section class="pagehead batchhead">
+    <div>
+      <a class="backlink" href="/app">← 待平差异</a>
+      <span class="rule">双边对账 · revision {{ view.batch.revision }}</span>
+      <h1>{{ view.batch.label }}</h1>
+      <p class="lede">{{ view.batch.account }} · {{ view.batch.platform }} / {{ view.batch.bank_account }} · {{ view.batch.currency }} · {{ view.batch.timezone }}</p>
+    </div>
+    <div class="head-actions">
+      <a class="btn ghost" href="/app/batches/{{ view.batch.id }}/export/unresolved.csv">导出未平 CSV</a>
+      <a class="btn ghost" href="/app/batches/{{ view.batch.id }}/export/unresolved.md">导出 Markdown</a>
+    </div>
+  </section>
+
+  {% if duplicate %}<div class="notice ok">这份平台 + 银行组合已经导入过；系统打开原批次，没有重复新增。</div>{% endif %}
+  {% if accepted %}<div class="notice ok">本次操作已写入。刷新页面可以继续核对下一项。</div>{% endif %}
+  {% if error %}<div class="notice error">{{ error }}</div>{% endif %}
+
+  <section class="reconcile-top">
+    <div class="diff-card">
+      <span class="eyebrow">当前差额</span>
+      <b class="bigmoney">¥{{ view.summary.difference_text }}</b>
+      <span class="muted">银行到账 - 平台应到。正数银行多，负数银行少。</span>
+    </div>
+    <div class="stat-card"><span class="eyebrow">平台应到</span><b>¥{{ view.summary.platform_due_text }}</b><span>{{ view.summary.line_count }} 条平台行；退款 {{ view.summary.refund_count }} 条</span></div>
+    <div class="stat-card"><span class="eyebrow">银行到账</span><b>¥{{ view.summary.bank_total_text }}</b><span>{{ view.summary.bank_count }} 条银行行</span></div>
+    <div class="stat-card"><span class="eyebrow">已匹配</span><b>{{ view.summary.matched_count }}</b><span>已接受 {{ view.summary.matched_bank_count }} 笔到账</span></div>
+    <div class="stat-card"><span class="eyebrow">待核对</span><b>{{ view.summary.open_count }}</b><span>平台 {{ view.summary.pending_line_count }} / 银行 {{ view.summary.pending_bank_count }}</span></div>
+  </section>
+
+  <section class="status-legend" aria-label="状态说明">
+    <span class="pill matched">已匹配</span><span class="pill refund">退款抵扣</span><span class="pill candidate">有候选</span><span class="pill near">近似候选</span><span class="pill ambiguous">多笔同额</span><span class="pill missing">平台未到账</span><span class="pill extra">银行多出</span><span class="pill ignored">已标差异</span>
+  </section>
+
+  {% if view.batch.status == 'closed' %}<div class="notice ok">这一批已关批；历史决定和导出仍可回看。</div>{% endif %}
+
+  <div class="ledger-grid">
+    <section class="ledger-panel platform-panel" id="platform">
+      <div class="panelhead">
+        <div><span class="eyebrow">左栏 · 平台结算</span><h2>平台净额拆分</h2></div>
+        <span class="mono small">{{ view.batch.platform_source }}</span>
+      </div>
+      <div class="tablewrap">
+        <table class="ledger-table">
+          <thead><tr><th>单号 / 来源行</th><th class="num">商品</th><th class="num">手续费</th><th class="num">退款</th><th class="num">净额</th><th>状态</th><th>动作</th></tr></thead>
+          <tbody>
+          {% for row in view.lines %}
+            <tr id="item-{{ row.line.id }}" class="{{ row.status }}">
+              <td>
+                <b>{{ row.line.order_ref }}</b>
+                <details class="raw"><summary>CSV 第 {{ row.line.source_row }} 行</summary><pre>{{ row.line.raw|tojson(indent=2) }}</pre></details>
+              </td>
+              <td class="num">¥{{ row.gross_text }}</td>
+              <td class="num">{{ '-%s'|format(row.fee_text) if row.line.fee_minor else '—' }}</td>
+              <td class="num">{{ '-%s'|format(row.refund_text) if row.line.refund_minor else '—' }}</td>
+              <td class="num net">¥{{ row.amount_text }}</td>
+              <td><span class="pill {{ row.status }}">{{ row.status_label }}</span>{% if row.reason %}<span class="reason">{{ row.reason }}</span>{% endif %}</td>
+              <td class="action-cell">
+                {% if view.batch.status != 'closed' and row.can_ignore %}
+                  {% if row.candidates %}
+                  <form method="post" action="/app/batches/{{ view.batch.id }}/accept" class="inline-form">
+                    <input type="hidden" name="line_id" value="{{ row.line.id }}">
+                    <input type="hidden" name="base_revision" value="{{ view.batch.revision }}">
+                    <label class="sr-only" for="bank-{{ row.line.id }}">选择银行到账</label>
+                    <select id="bank-{{ row.line.id }}" name="bank_entry_id" required>
+                      {% for c in row.candidates %}
+                        <option value="{{ c.entry.id }}">{{ '同单号' if c.kind == 'exact' else '近似' }} · {{ c.entry.bank_ref }} · ¥{{ '%.2f'|format(c.entry.amount_minor / 100) }}</option>
+                      {% endfor %}
+                    </select>
+                    <button class="btn mini" type="submit">接受</button>
+                  </form>
+                  {% else %}
+                  <form method="post" action="/app/batches/{{ view.batch.id }}/ignore-line" class="inline-form">
+                    <input type="hidden" name="line_id" value="{{ row.line.id }}">
+                    <input type="hidden" name="base_revision" value="{{ view.batch.revision }}">
+                    <button class="btn ghost mini" type="submit">标为差异</button>
+                  </form>
+                  {% endif %}
+                {% elif row.status == 'matched' %}
+                  <span class="muted">到账 {{ row.counterpart_id }}</span>
+                {% elif row.status == 'refund' %}
+                  <span class="muted">无需到账</span>
+                {% elif row.status == 'ignored' %}
+                  <span class="muted">人工已标</span>
+                {% else %}
+                  <span class="muted">只读</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="ledger-panel bank-panel" id="bank">
+      <div class="panelhead">
+        <div><span class="eyebrow">右栏 · 银行流水</span><h2>银行到账</h2></div>
+        <span class="mono small">{{ view.batch.bank_source }}</span>
+      </div>
+      <div class="tablewrap">
+        <table class="ledger-table">
+          <thead><tr><th>流水 / 来源行</th><th class="num">到账金额</th><th>日期</th><th>状态</th><th>动作</th></tr></thead>
+          <tbody>
+          {% for row in view.banks %}
+            <tr id="item-{{ row.bank.id }}" class="{{ row.status }}">
+              <td>
+                <b>{{ row.bank.bank_ref }}</b>
+                <details class="raw"><summary>CSV 第 {{ row.bank.source_row }} 行</summary><pre>{{ row.bank.raw|tojson(indent=2) }}</pre></details>
+              </td>
+              <td class="num net">¥{{ row.amount_text }}</td>
+              <td>{{ row.bank.occurred_on }}</td>
+              <td><span class="pill {{ row.status }}">{{ row.status_label }}</span>{% if row.reason %}<span class="reason">{{ row.reason }}</span>{% endif %}</td>
+              <td class="action-cell">
+                {% if view.batch.status != 'closed' and row.can_ignore %}
+                <form method="post" action="/app/batches/{{ view.batch.id }}/ignore-bank" class="inline-form">
+                  <input type="hidden" name="bank_entry_id" value="{{ row.bank.id }}">
+                  <input type="hidden" name="base_revision" value="{{ view.batch.revision }}">
+                  <button class="btn ghost mini" type="submit">标银行多出</button>
+                </form>
+                {% elif row.status == 'candidate' %}
+                  <span class="muted">在左栏确认</span>
+                {% elif row.status == 'matched' %}
+                  <span class="muted">匹配 {{ row.counterpart_id }}</span>
+                {% elif row.status == 'ignored' %}
+                  <span class="muted">人工已标</span>
+                {% else %}
+                  <span class="muted">只读</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel" id="unresolved">
+    <div class="panelhead"><div><span class="eyebrow">收口</span><h2>未平差异</h2></div><span class="pill {{ 'good' if view.summary.open_count == 0 else 'warn' }}">{{ view.summary.open_count }} 项</span></div>
+    {% if view.unresolved %}
+    <div class="tablewrap unresolved-table">
+      <table class="data-table">
+        <thead><tr><th>类型</th><th>单号/流水</th><th class="num">金额</th><th>日期</th><th>原行</th><th>状态</th><th>原因</th></tr></thead>
+        <tbody>
+        {% for item in view.unresolved %}
+          <tr><td>{{ item.kind_label }}</td><td><a href="#item-{{ item.target_id }}">{{ item.ref }}</a></td><td class="num">¥{{ item.amount_text }}</td><td>{{ item.date }}</td><td>{{ item.source_row }}</td><td>{{ item.status }}</td><td>{{ item.reason }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="unresolved-cards">
+      {% for item in view.unresolved %}
+      <a class="unresolved-card" href="#item-{{ item.target_id }}">
+        <span class="uc-top"><span class="pill {{ item.kind }}">{{ item.kind_label }}</span><b>{{ item.ref }}</b><strong>¥{{ item.amount_text }}</strong></span>
+        <span class="uc-reason">{{ item.reason }}</span>
+        <span class="uc-meta">CSV 第 {{ item.source_row }} 行 · {{ item.date }} · {{ item.status }}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="empty">没有待核对项。导出留档后可以关批。</p>
+    {% endif %}
+    <div class="closebar">
+      <p class="fine">关批只锁定这一批，不移动 tag，也不删除历史。关批后仍能打开和导出。</p>
+      {% if view.batch.status == 'closed' %}
+        <span class="pill closed">已关批 · revision {{ view.batch.revision }}</span>
+      {% elif view.summary.can_close %}
+        <form method="post" action="/app/batches/{{ view.batch.id }}/close">
+          <input type="hidden" name="base_revision" value="{{ view.batch.revision }}">
+          <button class="btn" type="submit">核对完成，关批</button>
+        </form>
+      {% else %}
+        <button class="btn" type="button" disabled>还有 {{ view.summary.open_count }} 项，暂不能关批</button>
+      {% endif %}
+    </div>
+  </section>
+</main>
+{% endblock %}

@@ -174,16 +174,14 @@ class EvidenceRef:
     quote: str
 
 
-def verify_evidence(
-    ref: EvidenceRef, allowed_texts: Mapping[tuple[str, str], str]
-) -> str:
+def verify_evidence(ref: EvidenceRef, allowed_texts: Mapping[tuple[str, str], str]) -> str:
     original = allowed_texts.get((ref.document_version, ref.paragraph_id))
     if original is None:
         raise ValueError("evidence source unavailable")
     if not 0 <= ref.start < ref.end <= len(original):
         raise ValueError("evidence range invalid")
 
-    excerpt = original[ref.start:ref.end]
+    excerpt = original[ref.start : ref.end]
     if excerpt != ref.quote:
         raise ValueError("evidence does not match the source")
     return excerpt
@@ -209,12 +207,13 @@ import json
 import sqlite3
 
 
-def register_import(
-    conn: sqlite3.Connection, issuer_id: str, invoice_id: str, payload: dict
-) -> str:
+def register_import(conn: sqlite3.Connection, issuer_id: str, invoice_id: str, payload: dict) -> str:
     encoded = json.dumps(
-        payload, sort_keys=True, separators=(",", ":"),
-        ensure_ascii=False, allow_nan=False,
+        payload,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
     ).encode("utf-8")
     digest = hashlib.sha256(encoded).hexdigest()
 

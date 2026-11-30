@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}页面已更新 · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell narrow">
+  <section class="pagehead"><div><span class="rule">409 · 数据已更新</span><h1>你手里的页面过期了。</h1><p class="lede">这个批次已被另一次操作更新到 revision {{ stale_revision }}。为避免覆盖别人的决定，本次提交没有写入。</p></div></section>
+  <section class="panel">
+    <dl class="kv">
+      <dt>批次</dt><dd>{{ current.batch.label if current else batch_id }}</dd>
+      <dt>当前 revision</dt><dd>{{ current.batch.revision if current else '—' }}</dd>
+      <dt>当前待核对</dt><dd>{{ current.summary.open_count if current else '—' }} 项</dd>
+    </dl>
+    <p>刷新页面，确认当前状态后重新操作。已经写入的历史决定不会因为本次失败而丢失。</p>
+    <div class="actionline"><a class="btn" href="/app/batches/{{ batch_id }}">刷新这批</a><a class="btn ghost" href="/app">回到待平差异</a></div>
+  </section>
+</main>
+{% endblock %}

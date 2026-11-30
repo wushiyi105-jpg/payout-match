@@ -1,4 +1,5 @@
 """AI 字段草稿：模型只提出候选，保存仍走原校验与正式提交。"""
+
 from __future__ import annotations
 
 from typing import Any
@@ -22,7 +23,9 @@ def _missing_text(item: Any) -> str:
     return str(item)
 
 
-def generate_draft(text: str, client: ModelClient, product_fields: list[dict[str, Any]], model_label: str = "") -> dict[str, Any]:
+def generate_draft(
+    text: str, client: ModelClient, product_fields: list[dict[str, Any]], model_label: str = ""
+) -> dict[str, Any]:
     if not text.strip():
         raise ModelError("empty_input", "请先粘贴或输入需要提取的文字")
     payload = client.propose_fields(text.strip())
@@ -38,13 +41,15 @@ def generate_draft(text: str, client: ModelClient, product_fields: list[dict[str
             continue
         value = str(raw)[:2000]
         fields[name] = value
-        proposals.append({
-            "field": name,
-            "label": str(spec.get("label", name)),
-            "value": value,
-            "status": "待确认",
-            "source": model_label or "模型输出",
-        })
+        proposals.append(
+            {
+                "field": name,
+                "label": str(spec.get("label", name)),
+                "value": value,
+                "status": "待确认",
+                "source": model_label or "模型输出",
+            }
+        )
     for item in extraction.missing:
         text_item = _missing_text(item)
         if text_item and text_item not in missing:

@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}导入结算 · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell">
+  <section class="pagehead">
+    <div><span class="rule">先预览，再建批次</span><h1>导入平台结算与银行流水</h1><p class="lede">两份 CSV 各自确认列。系统只自动猜一次，最终列名和金额单位由你核对；重复的组合不会新增第二批。</p></div>
+    <a class="btn ghost" href="/app">取消</a>
+  </section>
+  {% if error %}<div class="notice error">{{ error }}</div>{% endif %}
+  {% if draft %}<div class="notice ok">已带入 AI 的表头建议（草稿 {{ draft.id }}）；下面仍可选择内置样例或直接上传你的 CSV。</div>{% endif %}
+
+  <form method="post" action="/app/imports/preview" enctype="multipart/form-data" class="panel import-form">
+    <input type="hidden" name="draft_id" value="{{ draft_id }}">
+    <section class="form-section">
+      <h2>1 · 这一批是谁的</h2>
+      <div class="field-grid">
+        <label class="field"><span>结算批次名称</span><input name="label" value="{{ form.get('label','') }}" placeholder="例如 2026-11-25 · 抖音结算 A" required></label>
+        <label class="field"><span>平台</span><input name="platform" value="{{ form.get('platform','') }}" placeholder="抖音电商 / 淘宝 / 小红书" required></label>
+        <label class="field"><span>店铺 / 账户</span><input name="account" value="{{ form.get('account','') }}" placeholder="青禾家居旗舰店" required></label>
+        <label class="field"><span>银行账户</span><input name="bank_account" value="{{ form.get('bank_account','') }}" placeholder="招商银行 · 尾号 6225" required></label>
+        <label class="field"><span>币种</span><input name="currency" value="{{ form.get('currency','CNY') }}" maxlength="3" required></label>
+        <label class="field"><span>时区</span><input name="timezone" value="{{ form.get('timezone','Asia/Shanghai') }}" required></label>
+        <label class="field"><span>金额单位</span>
+          <select name="amount_unit">
+            <option value="yuan" {% if form.get('amount_unit', draft.fields.get('amount_unit') if draft else 'yuan') != 'cent' %}selected{% endif %}>元（128.00）</option>
+            <option value="cent" {% if form.get('amount_unit', draft.fields.get('amount_unit') if draft else '') == 'cent' %}selected{% endif %}>分（12800）</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <section class="form-section two-files">
+      <div>
+        <h2>2 · 平台结算 CSV</h2>
+        <p class="muted">至少要有订单号、净额、日期。若有商品金额、手续费、退款，三列一起给，系统会校验净额拆分。</p>
+        <label class="filefield"><span>上传 CSV</span><input type="file" name="platform_file" accept=".csv,.txt,text/csv"></label>
+        <label class="field"><span>或粘贴内容</span><textarea name="platform_text" rows="7" placeholder="order,date,batch,gross,fee,refund,net&#10;O-1001,2026-11-25,A,138.00,10.00,0.00,128.00">{{ form.get('platform_text','') }}</textarea></label>
+        <button class="textbtn" type="button" id="fill-platform">填入内置平台样例</button>
+      </div>
+      <div>
+        <h2>3 · 银行流水 CSV</h2>
+        <p class="muted">至少要有订单号/摘要、到账金额、日期。同日同额的多笔不会被自动合并。</p>
+        <label class="filefield"><span>上传 CSV</span><input type="file" name="bank_file" accept=".csv,.txt,text/csv"></label>
+        <label class="field"><span>或粘贴内容</span><textarea name="bank_text" rows="7" placeholder="ref,date,amount&#10;O-1001,2026-11-25,128.00">{{ form.get('bank_text','') }}</textarea></label>
+        <button class="textbtn" type="button" id="fill-bank">填入内置银行样例</button>
+      </div>
+    </section>
+
+    <div class="actionline">
+      <button class="btn" type="submit">预览列与样例行</button>
+      <span class="fine">下一步会显示识别到的表头和前 3 行；未经你确认不会建批次。</span>
+    </div>
+  </form>
+
+  <section class="panel help-panel">
+    <h2>导入前检查</h2>
+    <ul class="checklist">
+      <li>平台结算金额是「元」还是「分」，要和银行流水使用同一种单位。</li>
+      <li>净额为负数的是退款抵扣，不要求银行到账；正数才进入匹配。</li>
+      <li>重复导入同一组合会回到原批次；要另起记录请先改批次名称或来源。</li>
+      <li>所有金额在库里存整数分，界面显示两位小数；不会用浮点数做对账。</li>
+    </ul>
+  </section>
+</main>
+{% endblock %}
+{% block scripts %}
+<script>
+const SAMPLE_PLATFORM = {{ p.sample_platform|tojson }};
+const SAMPLE_BANK = {{ p.sample_bank|tojson }};
+document.getElementById('fill-platform')?.addEventListener('click', () => {
+  document.querySelector('[name="platform_text"]').value = SAMPLE_PLATFORM;
+});
+document.getElementById('fill-bank')?.addEventListener('click', () => {
+  document.querySelector('[name="bank_text"]').value = SAMPLE_BANK;
+});
+</script>
+{% endblock %}
+

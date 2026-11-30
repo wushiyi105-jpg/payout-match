@@ -7,15 +7,19 @@
 <link rel="stylesheet" href="/static/app.css">
 <style>:root{--bg:{{ p.theme.bg }};--surface:{{ p.theme.surface }};--ink:{{ p.theme.ink }};--muted:{{ p.theme.muted }};--line:{{ p.theme.line }};--accent:{{ p.theme.accent }};--accent2:{{ p.theme.accent2 }};--radius:{{ p.theme.radius }};--body:{{ p.theme.font }};--display:{{ p.theme.serif }}}</style>
 </head>
-<body data-layout="{{ p.layout|default('split') }}">
+<body data-layout="{{ p.layout|default('ledger') }}">
 <header class="top">
   <a class="brand" href="/"><span class="mark">{{ p.name }}</span><span class="kick">{{ p.kicker }}</span></a>
-  <nav>
-    <a href="/app">工作台</a><a href="/app/records">记录</a><a href="/app/assistant">AI 助手</a><a href="/app/settings/ai">模型设置</a><a href="/help">帮助</a>
+  <nav aria-label="主导航">
+    <a href="/app">待平差异</a><a href="/app/batches">批次</a><a href="/app/imports/new">导入</a><a href="/app/assistant">AI 助手</a><a href="/help">帮助</a><a class="nav-settings" href="/app/settings">设置</a>
   </nav>
 </header>
 {% block body %}{% endblock %}
-<footer class="foot"><span>{{ p.name }} · v0.1.1</span><span>本地单机 · 数据留在本机</span></footer>
+<footer class="foot">
+  <span>{{ p.name }} · v0.1.3</span>
+  <span>本地单机 · 账目留在本机</span>
+  <a href="/help#project-author">大钊 · @wushiyi105-jpg · 17382987315</a>
+</footer>
 {% block scripts %}{% endblock %}
 </body>
 </html>

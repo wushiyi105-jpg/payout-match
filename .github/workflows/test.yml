@@ -1,19 +1,28 @@
 name: test
-on: [push, pull_request]
+
+on:
+  push:
+  pull_request:
+
 jobs:
-  test:
+  checks:
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
       - run: uv sync --locked
       - run: uv run ruff check .
-      - name: pytest with JUnit
+      - run: uv run mypy payout_match
+      - name: pytest with coverage and JUnit
         run: |
           set -o pipefail
-          uv run pytest -q --junitxml=pytest.xml 2>&1 | tee pytest.log
+          uv run pytest -q --cov=payout_match --cov-report=term --cov-report=xml --cov-fail-under=75 --junitxml=pytest.xml 2>&1 | tee pytest.log
       - name: Test counts
         if: always()
         run: |
@@ -30,19 +39,69 @@ jobs:
           line = f'collected={tests} passed={passed} failed={failures} errors={errors} skipped={skipped}'
           print(line)
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as out:
-              out.write(f'### payout-match pytest\n\ncommit `{os.environ["GITHUB_SHA"]}`\n\n`{line}`\n\n')
+              out.write(f'### payout-match pytest · Python {os.environ.get("MATRIX_PYTHON", "")}\n\ncommit `{os.environ["GITHUB_SHA"]}`\n\n`{line}`\n\n')
               out.write('```xml\n')
               out.write(open('pytest.xml', encoding='utf-8').read())
               out.write('\n```\n')
           PY
-      - name: JUnit log
-        if: always()
-        run: cat pytest.xml
+        env:
+          MATRIX_PYTHON: ${{ matrix.python-version }}
+      - name: migration empty + legacy
+        run: uv run python scripts/check_migrations.py
+      - name: real sample exports
+        run: uv run python scripts/export_examples.py
+      - name: CLI smoke
+        run: uv run python -m payout_match doctor --json-out
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pytest-report
+          name: pytest-report-py${{ matrix.python-version }}
           path: |
             pytest.xml
             pytest.log
-      - run: uv run alembic upgrade head
+            coverage.xml
+            examples/unresolved-*.csv
+            examples/unresolved-*.md
+            examples/demo-*.json
+
+  ui-evidence:
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - run: uv run playwright install --with-deps chromium
+      - run: uv run python scripts/capture_ui.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ui-evidence
+          path: |
+            assets/shots/*.png
+            assets/demo.gif
+
+  docker:
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+          tags: |
+            ghcr.io/wushiyi105-jpg/payout-match:0.1.3
+            ghcr.io/wushiyi105-jpg/payout-match:sha-${{ github.sha }}
+            ghcr.io/wushiyi105-jpg/payout-match:latest

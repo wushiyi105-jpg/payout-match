@@ -2,7 +2,15 @@
 {% block title %}个人主页 · {{ p.name }}{% endblock %}
 {% block body %}
 <main class="shell narrow">
-  <section class="hero small"><span class="rule">个人主页</span><h1>{{ settings.display_name }}</h1><p class="deck">本机身份。只有自己能打开这份记录与设置。</p></section>
-  <section class="pad"><label class="kv"><b>身份</b><span>{{ settings.display_name }}</span></label><label class="kv"><b>默认单位</b><span>{{ settings.unit }}</span></label><a class="btn ghost" href="/app/settings">编辑设置</a></section>
+  <section class="pagehead"><div><span class="rule">本机身份</span><h1>{{ settings.display_name }}</h1><p class="lede">这是本机单用户工作区；没有账号同步，也没有云端登录。</p></div></section>
+  <section class="panel">
+    <dl class="kv">
+      <dt>显示名</dt><dd>{{ settings.display_name }}</dd>
+      <dt>默认币种</dt><dd>{{ settings.unit }}</dd>
+      <dt>数据位置</dt><dd><code>data/payout-match.db</code></dd>
+      <dt>模型 Key</dt><dd>加密保存在 data/settings.json 旁边</dd>
+    </dl>
+    <div class="actionline"><a class="btn" href="/app/settings">编辑设置</a><a class="btn ghost" href="/app">回到待平差异</a></div>
+  </section>
 </main>
 {% endblock %}

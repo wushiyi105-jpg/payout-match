@@ -1,4 +1,5 @@
 """模型端口：应用层只依赖这个协议，不直接碰 HTTP。"""
+
 from __future__ import annotations
 
 from typing import Any, Protocol
