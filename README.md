@@ -126,4 +126,4 @@ uv run python scripts/capture_ui.py
 
 ## 许可与作者
 
-MIT。作者：大钊 · GitHub [@wushiyi105-jpg](https://github.com/wushiyi105-jpg) · 17382987315。
+MIT。作者：Loreta Klohs · 邮箱 LoretaKlohs@outlook.com。
