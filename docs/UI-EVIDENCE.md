@@ -1,8 +1,22 @@
 # UI 证据
 
-v0.1.3 的全部截图由 `scripts/capture_ui.py` 生成：临时 SQLite、真实 Uvicorn、Playwright Chromium，按 CSS 视口尺寸截取；不拼接静态稿。
+v0.1.4 的全部截图由 `scripts/capture_ui.py` 和 `scripts/capture_review_v014.py` 生成：临时 SQLite、真实 Uvicorn、Playwright Chromium，按 CSS 视口尺寸截取；不拼接静态稿。回款复核页使用本机 OpenAI 兼容测试桩，不是真实语言模型。
 
-## 截图清单
+## v0.1.4 回款复核
+
+| 文件 | 视口 | 页面 / 状态 | 断言 |
+| --- | --- | --- | --- |
+| `assets/shots/payout-match-v0.1.4-batch-1280.png` | 1280×900 | 批次 A 双边台 | 「AI 复核本批」入口存在，差额 ¥128.00 |
+| `assets/shots/payout-match-v0.1.4-consent-1280.png` | 1280×900 | AI 复核确认页 | 会发送/不会发送可见，源文件名和 Key 不出现在页面 |
+| `assets/shots/payout-match-v0.1.4-review-1280.png` | 1280×900 | 复核结果 | `high` 判断、不能关批、5 步轨迹、四段复核单 |
+| `assets/shots/payout-match-v0.1.4-review-saved-1280.png` | 1280×900 | 首次保存 | 提示已保存，标题保留，revision 2 |
+| `assets/shots/payout-match-v0.1.4-review-conflict-409-1280.png` | 1280×900 | 旧页面提交 | 409，标题和正文保留，当前 revision 3 |
+| `assets/shots/payout-match-v0.1.4-review-recovered-1280.png` | 1280×900 | 冲突恢复 | 保存成功，revision 4 |
+| `assets/shots/payout-match-v0.1.4-review-390.png` | 390×844 | 复核页手机 | 无整页横移，正文和 5 步轨迹可见 |
+
+`assets/evidence/payout-match-v0.1.4-review-ui.json` 记录 47 项检查，全部为 true；截图总字节、每张尺寸、DOM 溢出和 Markdown SHA-256 都在其中。`assets/evidence/payout-match-v0.1.4-review-branches.json` 记录阻断分支 5 步/`high` 和干净分支 2 步/`none`；`assets/evidence/payout-match-v0.1.4-review.md` 是实际导出的复核单。
+
+## v0.1.3 基线截图
 
 | 文件 | 视口 | 页面 / 状态 | 断言 |
 | --- | --- | --- | --- |
@@ -43,5 +57,5 @@ v0.1.3 的全部截图由 `scripts/capture_ui.py` 生成：临时 SQLite、真�
 ## 未覆盖 / 边界
 
 - 真实用户试用、真实弱网、手机软键盘展开、真实平台/银行接口未实测。
-- 真实模型连接未用开发者 Key 代验；AI 页只验证未配置/错误态，模型建议由用户自己 Key 触发。
+- 真实模型连接未用开发者 Key 代验；AI 页只验证未配置/错误态，模型建议由用户自己 Key 触发。v0.1.4 的回款复核截图使用本地 OpenAI 兼容测试桩，真实模型质量、费用和用户试用未验证。
 - 未做多币种换算；截图中的币种为 CNY。

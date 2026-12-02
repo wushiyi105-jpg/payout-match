@@ -1,0 +1,328 @@
+{
+  "version": "0.1.4",
+  "base": "http://127.0.0.1:8015",
+  "review_id": "payout-review-34dabc1f66",
+  "review_url": "http://127.0.0.1:8015/app/reviews/payout-review-34dabc1f66",
+  "checks": [
+    {
+      "name": "批次页有 AI 复核入口",
+      "ok": true,
+      "detail": "a.review-start"
+    },
+    {
+      "name": "入口指向本批确认页",
+      "ok": true,
+      "detail": "/app/batches/b-261125-a/review"
+    },
+    {
+      "name": "批次页含真实差额",
+      "ok": true,
+      "detail": "¥128.00"
+    },
+    {
+      "name": "批次页 1280 无横向溢出",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "bodyScrollWidth": 1280,
+        "innerWidth": 1280
+      }
+    },
+    {
+      "name": "批次页 1280 截图已生成",
+      "ok": true,
+      "detail": {
+        "path": "assets\\shots\\payout-match-v0.1.4-batch-1280.png",
+        "width": 1280,
+        "height": 1287,
+        "bytes": 124664
+      }
+    },
+    {
+      "name": "确认页含会发送什么",
+      "ok": true,
+      "detail": "scope yes"
+    },
+    {
+      "name": "确认页含不会发送",
+      "ok": true,
+      "detail": "scope no"
+    },
+    {
+      "name": "确认页不显示源文件名",
+      "ok": true,
+      "detail": "source files excluded"
+    },
+    {
+      "name": "确认页不显示 Key",
+      "ok": true,
+      "detail": "key excluded"
+    },
+    {
+      "name": "确认页有发送确认框",
+      "ok": true,
+      "detail": "confirm_send"
+    },
+    {
+      "name": "确认页 1280 无横向溢出",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "bodyScrollWidth": 1280,
+        "innerWidth": 1280
+      }
+    },
+    {
+      "name": "确认页 1280 截图已生成",
+      "ok": true,
+      "detail": {
+        "path": "assets\\shots\\payout-match-v0.1.4-consent-1280.png",
+        "width": 1280,
+        "height": 1145,
+        "bytes": 116405
+      }
+    },
+    {
+      "name": "生成复核返回 303",
+      "ok": true,
+      "detail": 303
+    },
+    {
+      "name": "已生成新的回款复核单",
+      "ok": true,
+      "detail": "payout-review-34dabc1f66"
+    },
+    {
+      "name": "复核页 5 步轨迹",
+      "ok": true,
+      "detail": "rows=5"
+    },
+    {
+      "name": "复核页高风险判断",
+      "ok": true,
+      "detail": "HIGH"
+    },
+    {
+      "name": "复核页含不能关批",
+      "ok": true,
+      "detail": "判断\n不能关批\nHIGH\n\n本机对账：3 条平台、3 条银行；待核对 3 项，其中 1 项阻断关批，不能直接关批。\n\n待核对未平\n银行多出\n差额未解释\n待核实\n银行流水真伪、平台结算完整性和实际到账时间未验证。\n当前有 1 项阻断关批，不能写成可以直接关批或已经对平。\n判断引用 4 条"
+    },
+    {
+      "name": "复核页含阻断银行流水",
+      "ok": true,
+      "detail": "blocking bank entry"
+    },
+    {
+      "name": "复核页有可编辑正文",
+      "ok": true,
+      "detail": "textarea[name=body]"
+    },
+    {
+      "name": "复核页显示 revision 1",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "name": "复核页 1280 无横向溢出",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "bodyScrollWidth": 1280,
+        "innerWidth": 1280
+      }
+    },
+    {
+      "name": "复核页 1280 截图已生成",
+      "ok": true,
+      "detail": {
+        "path": "assets\\shots\\payout-match-v0.1.4-review-1280.png",
+        "width": 1280,
+        "height": 2335,
+        "bytes": 215005
+      }
+    },
+    {
+      "name": "首次保存返回 303",
+      "ok": true,
+      "detail": 303
+    },
+    {
+      "name": "保存后提示",
+      "ok": true,
+      "detail": "http://127.0.0.1:8015/app/reviews/payout-review-34dabc1f66?saved=1"
+    },
+    {
+      "name": "保存后标题保留",
+      "ok": true,
+      "detail": "复核版回款复核单"
+    },
+    {
+      "name": "保存后 revision 2",
+      "ok": true,
+      "detail": "2"
+    },
+    {
+      "name": "保存后 1280 无横向溢出",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "bodyScrollWidth": 1280,
+        "innerWidth": 1280
+      }
+    },
+    {
+      "name": "保存后 1280 截图已生成",
+      "ok": true,
+      "detail": {
+        "path": "assets\\shots\\payout-match-v0.1.4-review-saved-1280.png",
+        "width": 1280,
+        "height": 2334,
+        "bytes": 206336
+      }
+    },
+    {
+      "name": "后台更新返回 303",
+      "ok": true,
+      "detail": 303
+    },
+    {
+      "name": "旧页面保存返回 409",
+      "ok": true,
+      "detail": 409
+    },
+    {
+      "name": "409 保留旧页面标题",
+      "ok": true,
+      "detail": "旧页面这次编辑不能丢"
+    },
+    {
+      "name": "409 回填当前 revision 3",
+      "ok": true,
+      "detail": "3"
+    },
+    {
+      "name": "409 冲突 1280 无横向溢出",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "bodyScrollWidth": 1280,
+        "innerWidth": 1280
+      }
+    },
+    {
+      "name": "409 冲突 1280 截图已生成",
+      "ok": true,
+      "detail": {
+        "path": "assets\\shots\\payout-match-v0.1.4-review-conflict-409-1280.png",
+        "width": 1280,
+        "height": 2334,
+        "bytes": 206529
+      }
+    },
+    {
+      "name": "恢复后保存返回 303",
+      "ok": true,
+      "detail": 303
+    },
+    {
+      "name": "恢复后标题保留",
+      "ok": true,
+      "detail": "冲突恢复后的回款复核单"
+    },
+    {
+      "name": "恢复后 revision 4",
+      "ok": true,
+      "detail": "4"
+    },
+    {
+      "name": "恢复后 1280 无横向溢出",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "bodyScrollWidth": 1280,
+        "innerWidth": 1280
+      }
+    },
+    {
+      "name": "恢复后 1280 截图已生成",
+      "ok": true,
+      "detail": {
+        "path": "assets\\shots\\payout-match-v0.1.4-review-recovered-1280.png",
+        "width": 1280,
+        "height": 2334,
+        "bytes": 202705
+      }
+    },
+    {
+      "name": "Markdown 含四段",
+      "ok": true,
+      "detail": "a80f7ceb0916cbfa4b50262a443da807f2fe24d315e3d072c0e5048b07338a68"
+    },
+    {
+      "name": "Markdown 含工具轨迹",
+      "ok": true,
+      "detail": "a80f7ceb0916cbfa4b50262a443da807f2fe24d315e3d072c0e5048b07338a68"
+    },
+    {
+      "name": "Markdown 不含 Key 和源文件名",
+      "ok": true,
+      "detail": "secrets and source file names excluded"
+    },
+    {
+      "name": "手机 390 可见高风险",
+      "ok": true,
+      "detail": "high"
+    },
+    {
+      "name": "手机 390 可见正文",
+      "ok": true,
+      "detail": "textarea"
+    },
+    {
+      "name": "手机 390 轨迹表单列可读",
+      "ok": true,
+      "detail": "rows=5"
+    },
+    {
+      "name": "复核页 390 无横向溢出",
+      "ok": true,
+      "detail": {
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "bodyScrollWidth": 390,
+        "innerWidth": 390
+      }
+    },
+    {
+      "name": "复核页 390 截图已生成",
+      "ok": true,
+      "detail": {
+        "path": "assets\\shots\\payout-match-v0.1.4-review-390.png",
+        "width": 390,
+        "height": 3281,
+        "bytes": 170333
+      }
+    }
+  ],
+  "all_true": true,
+  "screenshots": [
+    "assets\\shots\\payout-match-v0.1.4-batch-1280.png",
+    "assets\\shots\\payout-match-v0.1.4-consent-1280.png",
+    "assets\\shots\\payout-match-v0.1.4-review-1280.png",
+    "assets\\shots\\payout-match-v0.1.4-review-saved-1280.png",
+    "assets\\shots\\payout-match-v0.1.4-review-conflict-409-1280.png",
+    "assets\\shots\\payout-match-v0.1.4-review-recovered-1280.png",
+    "assets\\shots\\payout-match-v0.1.4-review-390.png"
+  ],
+  "markdown": {
+    "path": "assets\\evidence\\payout-match-v0.1.4-review.md",
+    "sha256": "a80f7ceb0916cbfa4b50262a443da807f2fe24d315e3d072c0e5048b07338a68",
+    "bytes": 2336
+  }
+}

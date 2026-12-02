@@ -124,6 +124,24 @@ def test_openai_client_test_connection_uses_minimal_request(monkeypatch):
     assert calls[0]["messages"][0]["content"] == "只回复 ok"
 
 
+def test_openai_client_review_methods_use_json_mode(monkeypatch):
+    calls = []
+
+    def fake_post(*args, **kwargs):
+        calls.append(kwargs["json"])
+        return _response(200, {"choices": [{"message": {"content": '{"action":"finish"}'}}]})
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    client = OpenAICompatibleClient("https://example.com/v1", "m", "sk")
+    assert client.plan_trace({}, [])["action"] == "finish"
+    assert client.judge_trace({}, [])["action"] == "finish"
+    assert client.explain_trace({}, [], {})["action"] == "finish"
+    assert client.generate_memo({}, [], {}, {})["action"] == "finish"
+    assert all(call["response_format"] == {"type": "json_object"} for call in calls)
+    assert all("max_tokens" in call for call in calls)
+    assert all("复核" in call["messages"][0]["content"] for call in calls)
+
+
 def test_settings_key_is_encrypted_and_never_plaintext(tmp_path):
     store = SettingsStore(tmp_path / "settings.json", secret_path=tmp_path / ".key", default_unit="CNY")
     store.save_profile("财务 大钊", "CNY")

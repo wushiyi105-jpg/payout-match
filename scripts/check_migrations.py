@@ -33,7 +33,15 @@ def check_empty() -> dict[str, object]:
         db = Path(temp) / "empty.db"
         _upgrade(db)
         tables = _tables(db)
-        required = {"payout_batches", "payout_lines", "bank_entries", "match_decisions", "assistant_drafts", "records"}
+        required = {
+            "payout_batches",
+            "payout_lines",
+            "bank_entries",
+            "match_decisions",
+            "assistant_drafts",
+            "payout_reviews",
+            "records",
+        }
         from payout_match.adapters.db import engine
 
         engine.dispose()
@@ -59,7 +67,19 @@ def check_legacy() -> dict[str, object]:
         _upgrade(db)
         with sqlite3.connect(db) as conn:
             old_count = conn.execute("SELECT COUNT(*) FROM records").fetchone()[0]
-            new_tables = [name for name in _tables(db) if name in {"payout_batches", "payout_lines", "bank_entries", "match_decisions", "assistant_drafts"}]
+            new_tables = [
+                name
+                for name in _tables(db)
+                if name
+                in {
+                    "payout_batches",
+                    "payout_lines",
+                    "bank_entries",
+                    "match_decisions",
+                    "assistant_drafts",
+                    "payout_reviews",
+                }
+            ]
         from payout_match.adapters.db import engine
 
         engine.dispose()
@@ -70,5 +90,5 @@ if __name__ == "__main__":
     result = {"empty": check_empty(), "legacy": check_legacy()}
     assert result["empty"]["required_present"], result
     assert result["legacy"]["records_preserved"], result
-    assert len(result["legacy"]["new_tables"]) == 5, result
+    assert len(result["legacy"]["new_tables"]) == 6, result
     print(json.dumps(result, ensure_ascii=False, indent=2))

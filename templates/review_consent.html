@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}AI 回款复核 · {{ view.batch.label }}{% endblock %}
+{% block body %}
+<main class="shell review-shell">
+  <a class="backlink" href="/app/batches/{{ view.batch.id }}">← 返回双边对账台</a>
+  <header class="review-head">
+    <div>
+      <div class="eyebrow">AI 回款复核 · 只读判断</div>
+      <h1>先看能不能关批</h1>
+      <p class="deck">{{ view.batch.label }}。模型只读本机对账结果，给判断、解释和可编辑复核单；接受匹配、标差异和关批仍由你按原流程提交。</p>
+    </div>
+    <div class="head-actions">
+      <a class="btn ghost" href="/app/settings/ai">模型设置</a>
+    </div>
+  </header>
+
+  {% if error %}<div class="alert"><b>没有生成复核单</b><span>{{ error }}</span></div>{% endif %}
+  {% if not configured %}<div class="alert quiet"><b>先配置模型</b><span>还没有完整的 Base URL、模型名和 Key。保存并测试连接后再回来。</span><a href="/app/settings/ai">去设置</a></div>{% elif not verified %}<div class="alert quiet"><b>连接未测试</b><span>配置已保存，但最近一次连接测试未通过或尚未测试；失败会保留本页和原对账结果。</span></div>{% endif %}
+
+  <section class="review-metrics" aria-label="本批对账摘要">
+    {% for metric in scope.metrics %}
+      <div class="metric {{ metric.tone }}"><span>{{ metric.label }}</span><b>{{ metric.value }}</b></div>
+    {% endfor %}
+  </section>
+
+  <div class="consent-grid">
+    <section class="consent-card pad">
+      <div class="eyebrow">本次复核对象</div>
+      <h2>{{ view.batch.label }}</h2>
+      <p class="deck">{{ scope.summary }}</p>
+      <dl class="consent-facts">
+        <div><dt>平台 / 店铺</dt><dd>{{ view.batch.platform }} · {{ view.batch.account }}</dd></div>
+        <div><dt>银行账户</dt><dd>{{ view.batch.bank_account }}</dd></div>
+        <div><dt>批次状态</dt><dd>{{ scope.status_label }}</dd></div>
+        <div><dt>当前 revision</dt><dd>{{ view.batch.revision }}</dd></div>
+      </dl>
+    </section>
+
+    <section class="consent-card pad">
+      <div class="eyebrow">数据范围</div>
+      <h2>会发送什么</h2>
+      <div class="scope-pair">
+        <div class="scope-yes">
+          <h3>会发送</h3>
+          <ul class="bullet">
+            <li>批次名称、平台/店铺、银行账户掩码、币种</li>
+            <li>平台净额行、银行到账行、原 CSV 行号</li>
+            <li>待核对计数、差额、已解释差异</li>
+          </ul>
+        </div>
+        <div class="scope-no">
+          <h3>不会发送</h3>
+          <ul class="bullet">
+            <li>CSV 原文、原始行对象和源文件名</li>
+            <li>模型 Base URL、模型名、Key 和设置文件</li>
+            <li>本机路径、服务器环境和其他批次</li>
+          </ul>
+        </div>
+      </div>
+      <p class="fine">判断只针对本机这份对账结果；不验证银行流水真伪、平台结算完整性、对方付款用途或真实到账时间。模型不会替你接受匹配、标差异或关批。</p>
+      <form method="post" action="/app/batches/{{ view.batch.id }}/review" class="consent-form" data-review-form>
+        <label class="checkline"><input type="checkbox" name="confirm_send" required data-review-consent> 我确认把上述本批对账摘要发送到当前配置的模型，用于生成复核判断和复核单。</label>
+        <div class="hero-actions">
+          <button class="btn" type="submit" {% if not configured %}disabled{% endif %} data-review-submit>生成回款复核单</button>
+          <a class="btn ghost" href="/app/batches/{{ view.batch.id }}">取消</a>
+        </div>
+        <p class="fine">失败不会改批次、匹配决定或 CSV；重试仍从当前 revision 读取。</p>
+      </form>
+    </section>
+  </div>
+
+  <section class="review-card" style="margin-top:18px">
+    <div class="eyebrow">关批规则</div>
+    <h2>先处理阻断项，再谈关批</h2>
+    <ul class="review-points">
+      <li>待核对未清零不能关批；同额多笔、近似单号、平台未到账、银行多出都要逐笔处理。</li>
+      <li>模型只给建议，不写回批次；页面 409 会保留你的输入，不覆盖别人的更新。</li>
+      <li>关批后原批次仍可打开和导出，不会因为生成复核单而改变状态。</li>
+    </ul>
+  </section>
+</main>
+{% endblock %}

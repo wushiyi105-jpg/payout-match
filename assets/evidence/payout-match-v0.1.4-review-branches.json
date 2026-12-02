@@ -1,0 +1,51 @@
+{
+  "version": "0.1.4",
+  "mode": "payout-match-review",
+  "model": "local-branch-stub（不是真实模型）",
+  "blocked": {
+    "status": "blocked",
+    "severity": "high",
+    "severity_label": "不能关批",
+    "stop_reason": "finished",
+    "steps": 5,
+    "tool_sequence": [
+      "batch_context",
+      "unresolved_items",
+      "item_context",
+      "close_basis",
+      "finish"
+    ],
+    "blocking_count": 1,
+    "open_count": 3,
+    "memo_has_four_sections": true,
+    "memo_has_action": true,
+    "memo_has_unsafe": false,
+    "notes": [
+      "阻断分支的风险下限覆盖模型 low 判断，改成 high。",
+      "干净分支没有阻断项，模型一次 finish 即结束规划。"
+    ]
+  },
+  "clean": {
+    "status": "clean",
+    "severity": "none",
+    "severity_label": "可以对平关批",
+    "stop_reason": "finished",
+    "steps": 2,
+    "tool_sequence": [
+      "batch_context",
+      "finish"
+    ],
+    "blocking_count": 0,
+    "open_count": 0,
+    "memo_has_four_sections": true,
+    "memo_has_action": true,
+    "memo_has_unsafe": false,
+    "notes": [
+      "阻断分支的风险下限覆盖模型 low 判断，改成 high。",
+      "干净分支没有阻断项，模型一次 finish 即结束规划。"
+    ]
+  },
+  "blocked_summary": "不能关批 · 还有待核对项，不能直接关批。",
+  "clean_summary": "可以对平关批 · 没有待核对项，差额为零，可以对平关批。",
+  "memo_present": true
+}

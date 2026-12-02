@@ -1,11 +1,11 @@
 [project]
 name = "payout-match"
-version = "0.1.3"
+version = "0.1.4"
 description = "平台结算与银行到账双边对账：真实 CSV 导入、列映射、逐笔接受差异、未平导出。"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
-authors = [{name = "大钊"}]
+authors = [{name = "Loreta Klohs"}]
 dependencies = [
   "fastapi>=0.115,<1",
   "uvicorn>=0.30,<1",

@@ -24,15 +24,9 @@ with tempfile.TemporaryDirectory(prefix="payout-match-examples-", ignore_cleanup
         raise SystemExit("seed batch missing")
 
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "unresolved-b-261125-a.csv").write_text(
-        export_bundle(a)["csv"], encoding="utf-8", newline=""
-    )
-    (OUT / "unresolved-b-261126-b.csv").write_text(
-        export_bundle(b)["csv"], encoding="utf-8", newline=""
-    )
-    (OUT / "unresolved-b-261126-b.md").write_text(
-        export_bundle(b)["markdown"], encoding="utf-8", newline=""
-    )
+    (OUT / "unresolved-b-261125-a.csv").write_text(export_bundle(a)["csv"], encoding="utf-8", newline="")
+    (OUT / "unresolved-b-261126-b.csv").write_text(export_bundle(b)["csv"], encoding="utf-8", newline="")
+    (OUT / "unresolved-b-261126-b.md").write_text(export_bundle(b)["markdown"], encoding="utf-8", newline="")
     (OUT / "demo-b-261125-a.json").write_text(
         json.dumps(
             {

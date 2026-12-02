@@ -10,6 +10,7 @@
       <p class="lede">{{ view.batch.account }} · {{ view.batch.platform }} / {{ view.batch.bank_account }} · {{ view.batch.currency }} · {{ view.batch.timezone }}</p>
     </div>
     <div class="head-actions">
+      <a class="btn review-start" href="/app/batches/{{ view.batch.id }}/review">AI 复核本批</a>
       <a class="btn ghost" href="/app/batches/{{ view.batch.id }}/export/unresolved.csv">导出未平 CSV</a>
       <a class="btn ghost" href="/app/batches/{{ view.batch.id }}/export/unresolved.md">导出 Markdown</a>
     </div>

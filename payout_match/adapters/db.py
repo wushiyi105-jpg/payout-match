@@ -97,6 +97,17 @@ class AssistantDraftRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
+class PayoutReviewRow(Base):
+    __tablename__ = "payout_reviews"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    batch_id: Mapped[str] = mapped_column(String(32), ForeignKey("payout_batches.id"), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="ok")
+    result: Mapped[dict] = mapped_column(JSON, nullable=False)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 engine = create_engine(f"sqlite:///{DB_PATH}", future=True)
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False, class_=Session)
@@ -225,6 +236,18 @@ def _bank_obj(row: BankEntryRow) -> BankEntry:
         source_row=row.source_row,
         raw=row.raw or {},
     )
+
+
+def _review_dict(row: PayoutReviewRow) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "batch_id": row.batch_id,
+        "status": row.status,
+        "result": row.result,
+        "revision": row.revision,
+        "created_at": row.created_at.isoformat() if row.created_at else "",
+        "updated_at": row.updated_at.isoformat() if row.updated_at else "",
+    }
 
 
 def _decision_obj(row: MatchDecisionRow) -> MatchDecision:
@@ -484,6 +507,50 @@ class SqlStore:
             if row is None:
                 return None
             return {"id": row.id, "fields": row.fields, "result": row.result}
+
+    def save_review(self, batch_id: str, result: dict[str, Any], review_id: str) -> dict[str, Any]:
+        now = datetime.now(timezone.utc)
+        with SessionLocal.begin() as db:
+            if db.get(PayoutBatchRow, batch_id) is None:
+                raise KeyError(batch_id)
+            row = PayoutReviewRow(
+                id=review_id,
+                batch_id=batch_id,
+                status="ok",
+                result=result,
+                revision=1,
+                created_at=now,
+                updated_at=now,
+            )
+            db.add(row)
+            db.flush()
+            return _review_dict(row)
+
+    def get_review(self, review_id: str) -> dict[str, Any] | None:
+        with SessionLocal() as db:
+            row = db.get(PayoutReviewRow, review_id)
+            return _review_dict(row) if row else None
+
+    def update_review(
+        self,
+        review_id: str,
+        result: dict[str, Any],
+        expected_revision: int,
+    ) -> dict[str, Any]:
+        """只更新复核单，不碰源批次、匹配决定或 CSV。"""
+        now = datetime.now(timezone.utc)
+        with SessionLocal.begin() as db:
+            row = db.get(PayoutReviewRow, review_id)
+            if row is None:
+                raise KeyError(review_id)
+            if int(row.revision) != int(expected_revision):
+                raise RevisionConflict(int(row.revision))
+            row.result = result
+            row.status = "ok"
+            row.revision = int(expected_revision) + 1
+            row.updated_at = now
+            db.flush()
+            return _review_dict(row)
 
 
 store = SqlStore()

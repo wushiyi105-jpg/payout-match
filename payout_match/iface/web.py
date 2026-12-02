@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from fastapi import FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
@@ -14,6 +16,13 @@ from fastapi.templating import Jinja2Templates
 from payout_match.adapters.db import init_db, store
 from payout_match.adapters.model_api import OpenAICompatibleClient
 from payout_match.app.assistant import generate_draft
+from payout_match.app.review import (
+    ReviewError,
+    build_context,
+    normalize_memo_body,
+    review_markdown,
+    run_review,
+)
 from payout_match.app.service import (
     accept_match,
     batch_view,
@@ -164,6 +173,64 @@ def _conflict(request: Request, exc: RevisionConflict, batch_id: str) -> HTMLRes
 
 def _not_found(request: Request, message: str = "找不到这个页面。") -> HTMLResponse:
     return TEMPLATES.TemplateResponse(request, "not_found.html", {"message": message}, status_code=404)
+
+
+def _render_review_consent(
+    request: Request,
+    view: dict[str, Any],
+    *,
+    error: str = "",
+    status_code: int = 200,
+) -> HTMLResponse:
+    ai = settings_store.ai_view()
+    return TEMPLATES.TemplateResponse(
+        request,
+        "review_consent.html",
+        {
+            "view": view,
+            "scope": build_context(view),
+            "ai": ai,
+            "error": error,
+            "configured": ai["configured"],
+            "verified": ai["verified"],
+        },
+        status_code=status_code,
+    )
+
+
+def _render_review(
+    request: Request,
+    review: dict[str, Any],
+    *,
+    saved: bool = False,
+    error: str = "",
+    stale: bool = False,
+    conflict_current: int = 0,
+    draft_title: str = "",
+    draft_body: str = "",
+    status_code: int = 200,
+) -> HTMLResponse:
+    result = review["result"]
+    batch_id = str(result.get("source", {}).get("batch_id", ""))
+    view = batch_view(batch_id)
+    if view is not None:
+        stale = stale or int(view["batch"].revision) != int(result.get("source", {}).get("revision", 0))
+    return TEMPLATES.TemplateResponse(
+        request,
+        "review.html",
+        {
+            "review": review,
+            "result": result,
+            "view": view,
+            "saved": saved,
+            "error": error,
+            "stale": stale,
+            "conflict_current": conflict_current,
+            "draft_title": draft_title,
+            "draft_body": draft_body,
+        },
+        status_code=status_code,
+    )
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -347,6 +414,119 @@ def close(request: Request, batch_id: str, base_revision: int = Form(...)):
     return RedirectResponse(f"/app/batches/{batch_id}?accepted=1", status_code=303)
 
 
+@app.get("/app/batches/{batch_id}/review", response_class=HTMLResponse)
+def review_consent(request: Request, batch_id: str):
+    view = batch_view(batch_id)
+    if view is None:
+        return _not_found(request, "找不到这个结算批次。")
+    return _render_review_consent(request, view)
+
+
+@app.post("/app/batches/{batch_id}/review", response_class=HTMLResponse)
+def review_run(request: Request, batch_id: str):
+    view = batch_view(batch_id)
+    if view is None:
+        return _not_found(request, "找不到这个结算批次。")
+    try:
+        config = settings_store.ai_config()
+        if config is None:
+            return _render_review_consent(
+                request,
+                view,
+                error="尚未保存完整的模型 Base URL、模型名和 Key；先到设置页配置。",
+                status_code=400,
+            )
+        result = run_review(view, build_model_client(config), config["model"])
+        now = datetime.now(timezone.utc).isoformat()
+        result["memo"]["saved_at"] = now
+        review_id = f"payout-review-{uuid4().hex[:10]}"
+        store.save_review(batch_id, result, review_id)
+    except (SettingsError, ModelError) as exc:
+        message = exc.message if isinstance(exc, ModelError) else str(exc)
+        return _render_review_consent(request, view, error=message, status_code=502)
+    except ReviewError as exc:
+        return _render_review_consent(request, view, error=str(exc), status_code=502)
+    return RedirectResponse(f"/app/reviews/{review_id}", status_code=303)
+
+
+@app.get("/app/reviews/{review_id}", response_class=HTMLResponse)
+def review_detail(request: Request, review_id: str, saved: int = 0):
+    review = store.get_review(review_id)
+    if review is None:
+        return _not_found(request, "找不到这张回款复核单。")
+    return _render_review(request, review, saved=bool(saved))
+
+
+@app.post("/app/reviews/{review_id}/memo", response_class=HTMLResponse)
+def review_memo_save(
+    request: Request,
+    review_id: str,
+    title: str = Form(""),
+    body: str = Form(""),
+    base_revision: int = Form(...),
+):
+    review = store.get_review(review_id)
+    if review is None:
+        return _not_found(request, "找不到这张回款复核单。")
+    if int(review["revision"]) != int(base_revision):
+        return _render_review(
+            request,
+            review,
+            error="这张复核单已被其他人更新；页面保留你的输入，请先看当前版本。",
+            conflict_current=int(review["revision"]),
+            draft_title=title,
+            draft_body=body,
+            status_code=409,
+        )
+    batch_id = str(review["result"].get("source", {}).get("batch_id", ""))
+    view = batch_view(batch_id)
+    if view is None:
+        return _not_found(request, "源批次已不存在，复核单不能保存。")
+    try:
+        cleaned = normalize_memo_body(view, body)
+    except ReviewError as exc:
+        return _render_review(
+            request,
+            review,
+            error=str(exc),
+            draft_title=title,
+            draft_body=body,
+            status_code=400,
+        )
+    result = dict(review["result"])
+    memo = dict(result.get("memo") or {})
+    memo["title"] = (title.strip() or str(memo.get("title") or "回款复核单"))[:160]
+    memo["body"] = cleaned
+    memo["edited_at"] = datetime.now(timezone.utc).isoformat()
+    result["memo"] = memo
+    try:
+        store.update_review(review_id, result, int(base_revision))
+    except RevisionConflict as exc:
+        current = store.get_review(review_id) or review
+        return _render_review(
+            request,
+            current,
+            error="复核单已被其他人更新，本次没有覆盖；页面保留你的输入。",
+            conflict_current=int(exc.current),
+            draft_title=title,
+            draft_body=body,
+            status_code=409,
+        )
+    return RedirectResponse(f"/app/reviews/{review_id}?saved=1", status_code=303)
+
+
+@app.get("/app/reviews/{review_id}/export.md", response_class=PlainTextResponse)
+def review_export_md(review_id: str):
+    review = store.get_review(review_id)
+    if review is None:
+        return PlainTextResponse("复核单不存在", status_code=404)
+    return PlainTextResponse(
+        review_markdown(review["result"]),
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{review_id}.md"'},
+    )
+
+
 @app.get("/app/assistant")
 def assistant_page(request: Request):
     return TEMPLATES.TemplateResponse(
@@ -523,7 +703,7 @@ def health():
     data = dashboard()
     return {
         "status": "ok",
-        "version": "0.1.3",
+        "version": "0.1.4",
         "batches": data["totals"]["batch_count"],
         "open_items": data["totals"]["open_count"],
     }

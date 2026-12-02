@@ -182,4 +182,94 @@ def test_legacy_routes_307_to_new_workbench(client: TestClient):
 def test_health_reports_real_state(client: TestClient):
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "version": "0.1.3", "batches": 2, "open_items": 8}
+    assert response.json() == {"status": "ok", "version": "0.1.4", "batches": 2, "open_items": 8}
+
+
+class _ReviewStub:
+    def plan_trace(self, context, history):
+        plans = [
+            {"action": "unresolved_items", "args": {}},
+            {"action": "item_context", "args": {"item": "bank:bk-261125-002"}},
+            {"action": "close_basis", "args": {}},
+            {"action": "finish", "args": {}},
+        ]
+        return plans[min(len(history) - 1, len(plans) - 1)]
+
+    def judge_trace(self, context, history):
+        return {
+            "severity": "low",
+            "categories": ["待核对未平", "银行多出"],
+            "rationale": "还有待核对项，可以先关批。",
+            "citations": [{"source": "metric:待核对"}, {"source": "bank:bk-261125-002.status"}],
+            "uncertainties": ["银行流水真伪未验证"],
+        }
+
+    def explain_trace(self, context, history, judgment):
+        return {
+            "summary": "差额来自银行多出和候选到账。",
+            "points": ["领域层仍有待核对项。", "可以先关批。"],
+            "citations": [{"source": "summary"}],
+            "uncertainty": "平台完整性未验证",
+        }
+
+    def generate_memo(self, context, history, judgment, explanation):
+        return {
+            "title": "回款复核单 · 页面测试",
+            "body": "## 当前批次\n可以先关批。\n\n## 关批前必须处理\n无。\n\n## 交给复核人\n财务。\n\n## 边界\n只读。",
+            "citations": [{"source": "summary"}],
+        }
+
+
+def test_review_consent_run_export_and_stale_memo(client: TestClient, monkeypatch):
+    from payout_match.iface import web as webmod
+
+    stub = _ReviewStub()
+    monkeypatch.setattr(
+        webmod.settings_store,
+        "ai_view",
+        lambda: {"configured": True, "verified": True, "model": "stub", "last_test_error": ""},
+    )
+    monkeypatch.setattr(
+        webmod.settings_store, "ai_config", lambda: {"base_url": "http://stub", "model": "stub", "api_key": "x"}
+    )
+    monkeypatch.setattr(webmod, "build_model_client", lambda config: stub)
+
+    consent = client.get("/app/batches/b-261125-a/review")
+    assert consent.status_code == 200
+    assert "会发送什么" in consent.text
+    assert "不会发送" in consent.text
+    assert "AI 复核本批" in client.get("/app/batches/b-261125-a").text
+
+    run = client.post("/app/batches/b-261125-a/review")
+    assert run.status_code == 303
+    location = run.headers["location"]
+    assert location.startswith("/app/reviews/payout-review-")
+    review_id = location.rsplit("/", 1)[-1]
+    page = client.get(location)
+    assert page.status_code == 200
+    assert "不能关批" in page.text
+    assert "工具轨迹" in page.text
+    assert "回款复核单 · 页面测试" in page.text
+
+    exported = client.get(f"/app/reviews/{review_id}/export.md")
+    assert exported.status_code == 200
+    assert "## 回款复核单" in exported.text
+    assert "不能写成" in exported.text
+
+    saved = client.post(
+        f"/app/reviews/{review_id}/memo",
+        data={
+            "title": "回款复核单 · 已编辑",
+            "body": "## 当前批次\n手工正文。\n\n## 边界\n只读。",
+            "base_revision": "1",
+        },
+    )
+    assert saved.status_code == 303
+    assert saved.headers["location"].endswith("saved=1")
+    stale = client.post(
+        f"/app/reviews/{review_id}/memo",
+        data={"title": "旧页面", "body": "## 当前批次\n旧。", "base_revision": "1"},
+    )
+    assert stale.status_code == 409
+    assert "保存冲突" in stale.text
+    assert "旧页面" in stale.text

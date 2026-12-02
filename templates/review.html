@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}{{ result.memo.title }} · {{ p.name }}{% endblock %}
+{% block body %}
+<main class="shell review-shell">
+  <a class="backlink" href="/app/batches/{{ result.source.batch_id }}">← 返回双边对账台</a>
+  <header class="review-head">
+    <div>
+      <div class="eyebrow">AI 回款复核 · {{ result.severity_label }}</div>
+      <h1>{{ result.memo.title }}</h1>
+      <p class="deck">{{ result.summary }}</p>
+    </div>
+    <div class="head-actions">
+      <a class="btn ghost" href="/app/batches/{{ result.source.batch_id }}">回到对账台</a>
+      <a class="btn ghost" href="/app/reviews/{{ review.id }}/export.md">导出 Markdown</a>
+    </div>
+  </header>
+
+  {% if stale %}<div class="alert"><b>源批次已变化</b><span>这张复核单基于 revision {{ result.source.revision }}，当前批次已经是 revision {{ view.batch.revision }}。旧复核单保留，关批前要重新看当前对账结果。</span><a href="/app/batches/{{ result.source.batch_id }}/review">重新生成</a></div>{% endif %}
+  {% if conflict_current %}<div class="alert"><b>保存冲突</b><span>当前复核单已是 revision {{ conflict_current }}。你的输入没有覆盖对方版本；核对后再保存。</span></div>{% elif saved %}<div class="alert quiet"><b>已保存</b><span>复核单内容已更新；原批次、匹配决定和 CSV 没有改变。</span></div>{% endif %}
+  {% if error and not conflict_current %}<div class="alert"><b>需要处理</b><span>{{ error }}</span></div>{% endif %}
+
+  <section class="review-metrics" aria-label="本批对账摘要">
+    {% for metric in result.metrics %}
+      <div class="metric {{ metric.tone }}"><span>{{ metric.label }}</span><b>{{ metric.value }}</b></div>
+    {% endfor %}
+  </section>
+
+  <div class="review-grid">
+    <div class="review-main">
+      <section class="review-card review-verdict {{ result.judgment.severity }}">
+        <div class="review-card-head">
+          <div>
+            <div class="eyebrow">判断</div>
+            <h2>{{ result.severity_label }}</h2>
+          </div>
+          <span class="review-chip {{ result.judgment.severity }}">{{ result.judgment.severity }}</span>
+        </div>
+        <p class="review-rationale">{{ result.judgment.rationale }}</p>
+        <div class="tagline">{% for category in result.judgment.categories %}<span>{{ category }}</span>{% endfor %}</div>
+        <div class="review-notes"><b>待核实</b><ul class="review-points">{% for item in result.judgment.uncertainties %}<li>{{ item }}</li>{% endfor %}</ul></div>
+        <details class="review-details">
+          <summary>判断引用 {{ result.judgment.citations|length }} 条</summary>
+          <ul class="citation-list">
+            {% for item in result.judgment.citations %}<li><code>{{ item.source }}</code><span>{{ item.label }}：{{ item.value }}</span></li>{% endfor %}
+          </ul>
+        </details>
+      </section>
+
+      <section class="review-card">
+        <div class="review-card-head">
+          <div><div class="eyebrow">解释</div><h2>差在哪一笔</h2></div>
+        </div>
+        <p class="review-rationale">{{ result.explanation.summary }}</p>
+        <ul class="review-points">{% for item in result.explanation.points %}<li>{{ item }}</li>{% endfor %}</ul>
+        <p class="fine">{{ result.explanation.uncertainty }}</p>
+        <details class="review-details">
+          <summary>解释引用 {{ result.explanation.citations|length }} 条</summary>
+          <ul class="citation-list">
+            {% for item in result.explanation.citations %}<li><code>{{ item.source }}</code><span>{{ item.label }}：{{ item.value }}</span></li>{% endfor %}
+          </ul>
+        </details>
+      </section>
+
+      <section class="review-card">
+        <div class="review-card-head">
+          <div><div class="eyebrow">只读规划</div><h2>工具轨迹</h2></div>
+          <span class="review-chip muted">{{ result.tool_trace|length }} 步 / {{ result.stop_reason }}</span>
+        </div>
+        <div class="trace-table">
+          <table>
+            <thead><tr><th>步</th><th>工具</th><th>参数</th><th>返回摘要</th><th>错误</th></tr></thead>
+            <tbody>
+              {% for step in result.tool_trace %}
+              <tr>
+                <td>{{ step.step }}</td>
+                <td><code>{{ step.tool }}</code></td>
+                <td>{% if step.args %}{{ step.args }}{% else %}—{% endif %}</td>
+                <td>{{ step.summary }}</td>
+                <td>{{ step.error or "—" }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="review-card memo-card">
+        <div class="review-card-head">
+          <div><div class="eyebrow">可编辑复核单</div><h2>交给财务继续改</h2></div>
+          <span class="review-chip muted">revision {{ review.revision }}</span>
+        </div>
+        <form method="post" action="/app/reviews/{{ review.id }}/memo" data-memo-form>
+          <input type="hidden" name="base_revision" value="{{ review.revision }}">
+          <label class="field"><span>标题</span><input type="text" name="title" maxlength="160" value="{{ draft_title or result.memo.title }}" required></label>
+          <label class="field"><span>正文</span><textarea name="body" rows="18" maxlength="6000" required>{{ draft_body or result.memo.body }}</textarea></label>
+          <p class="field-hint">保存只改这张复核单，不改源批次、匹配决定或 CSV。旧页面提交会返回 409 并保留输入。</p>
+          <div class="hero-actions">
+            <button class="btn" type="submit" data-memo-save>保存复核单</button>
+            <a class="btn ghost" href="/app/reviews/{{ review.id }}/export.md">导出 Markdown</a>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <aside class="review-rail">
+      <div class="rail-block">
+        <div class="eyebrow">来源</div>
+        <h3>{{ view.batch.label if view else result.source.batch_id }}</h3>
+        <p class="fine">{{ result.source.batch_id }} · revision {{ result.source.revision }}</p>
+        <div class="rail-metrics">
+          <div><span>平台行</span><b>{{ result.counts.line_count }}</b></div>
+          <div><span>银行行</span><b>{{ result.counts.bank_count }}</b></div>
+          <div><span>待核对</span><b class="bad">{{ result.counts.open_count }}</b></div>
+          <div><span>阻断</span><b class="bad">{{ result.counts.blocking_count }}</b></div>
+        </div>
+        <p class="fine">平台 SHA-256 摘要 {{ result.source.platform_sha256[:12] }}…；银行 {{ result.source.bank_sha256[:12] }}…</p>
+      </div>
+      <div class="rail-block">
+        <div class="eyebrow">发送范围</div>
+        <h3>只读本批对账摘要</h3>
+        <p class="fine">{{ result.sent_scope.fields }}</p>
+        <p class="fine">不发送：{{ result.sent_scope.excluded }}</p>
+      </div>
+      <div class="rail-block">
+        <div class="eyebrow">模型</div>
+        <h3>{{ result.model_label or "未记录" }}</h3>
+        <p class="fine">本页是模型建议，不是银行流水真实性结论，也不是自动关批授权。</p>
+        <a class="rail-link" href="/app/reviews/{{ review.id }}/export.md">导出 Markdown →</a>
+      </div>
+    </aside>
+  </div>
+</main>
+{% endblock %}

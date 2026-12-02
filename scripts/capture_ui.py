@@ -1,4 +1,4 @@
-"""用真实 Uvicorn + Playwright 抓取 v0.1.3 页面证据，并录制一段实际操作 GIF。
+"""用真实 Uvicorn + Playwright 抓取 v0.1.4 基线页面证据，并录制一段实际操作 GIF。
 
 运行：uv run python scripts/capture_ui.py
 产物：assets/shots/*.png、assets/demo.gif
@@ -218,10 +218,17 @@ def _make_gif(video: Path) -> None:
     target = ROOT / "assets" / "demo.gif"
     subprocess.run(
         [
-            "ffmpeg", "-y", "-i", str(video),
-            "-vf", "fps=2.5,scale=960:-1:flags=lanczos",
-            "-t", "18",
-            "-loop", "0", str(target),
+            "ffmpeg",
+            "-y",
+            "-i",
+            str(video),
+            "-vf",
+            "fps=2.5,scale=960:-1:flags=lanczos",
+            "-t",
+            "18",
+            "-loop",
+            "0",
+            str(target),
         ],
         check=True,
         stdout=subprocess.DEVNULL,

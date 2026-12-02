@@ -1,5 +1,18 @@
 # 变更记录
 
+## 0.1.4 · 2026-12-02
+
+- 新增 AI 回款复核四项能力：判断批次能不能关批、解释差额与待平项、生成四段式可编辑复核单、五项只读工具规划。
+- 新增 `payout_reviews` 表（Alembic `0003`），复核单独立 revision；保存只改复核单，不碰批次、匹配决定或 CSV。
+- 新增确认页 `/app/batches/{id}/review`、复核页 `/app/reviews/{id}` 和 Markdown 导出 `/app/reviews/{id}/export.md`；批次页右上角加入「AI 复核本批」。
+- 风险下限：有平台未到账、同额多笔、银行多出等阻断项时强制 `high`；模型若返回 `low` 会被覆盖，复核单不能出现“可以直接关批”或“已经对平”。
+- 只读规划最多 5 步，只允许 `batch_context / unresolved_items / item_context / close_basis / finish`；越界编号、额外参数、未知工具和重复动作都会停下并记录。
+- 数据范围：只发送批次名称、平台/店铺、银行账户掩码、币种、对账计数、净额行、到账行、原 CSV 行号；不发送 CSV 原文、源文件名、模型 Key、设置文件和本机路径。
+- 复核单保存支持 409：旧页面提交时保留本次标题和正文，回填当前 revision，不覆盖别人的更新。
+- 新增 7 个测试：风险下限覆盖、工具白名单、四段复核单、干净/阻断两分支、复核单 revision 隔离、409 页面保留输入和模型 JSON 契约；总计 67 tests，覆盖率 84.28%。
+- 新增 `scripts/local_openai_stub.py`、`scripts/capture_review_v014.py`、`scripts/capture_review_branches_v014.py`；真实 Edge 截图 7 张、47 项 DOM 检查全 true，分支 JSON 记录阻断 5 步/`high` 与干净 2 步/`none`。
+- CI 镜像标签更新为 `0.1.4`；README、PAGES、UI-EVIDENCE 和迁移检查更新到新表与新页面。真实模型连接、模型质量、费用和用户试用未验证。
+
 ## 0.1.3 · 2026-11-30
 
 - 重构为“平台结算 × 银行到账”双边对账工作台：新领域模型 `PayoutBatch / PayoutLine / BankEntry / MatchDecision`，金额整数分，日期 ISO。

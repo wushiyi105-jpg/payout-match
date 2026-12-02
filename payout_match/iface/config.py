@@ -1,4 +1,5 @@
 """产品配置：文案、样例、主题和 AI 允许的映射字段。"""
+
 from typing import Any
 
 PRODUCT: dict[str, Any] = {
