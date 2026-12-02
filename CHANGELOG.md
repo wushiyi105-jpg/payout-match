@@ -11,7 +11,7 @@
 - 复核单保存支持 409：旧页面提交时保留本次标题和正文，回填当前 revision，不覆盖别人的更新。
 - 新增 7 个测试：风险下限覆盖、工具白名单、四段复核单、干净/阻断两分支、复核单 revision 隔离、409 页面保留输入和模型 JSON 契约；总计 67 tests，覆盖率 84.28%。
 - 新增 `scripts/local_openai_stub.py`、`scripts/capture_review_v014.py`、`scripts/capture_review_branches_v014.py`；真实 Edge 截图 7 张、47 项 DOM 检查全 true，分支 JSON 记录阻断 5 步/`high` 与干净 2 步/`none`。
-- CI 镜像标签更新为 `0.1.4`；README、PAGES、UI-EVIDENCE 和迁移检查更新到新表与新页面。真实模型连接、模型质量、费用和用户试用未验证。
+- CI 镜像标签更新为 `0.1.4`；README、PAGES、UI-EVIDENCE 和迁移检查更新到新表与新页面。真实模型连接、模型质量、费用和用户试用未验证。详见 `docs/V0.1.4-VERIFICATION.md`、`docs/AI_CAPABILITIES.md`、`RELEASE_NOTES_v0.1.4.md`。
 
 ## 0.1.3 · 2026-11-30
 
