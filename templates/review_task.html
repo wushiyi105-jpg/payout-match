@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}复核任务 · {{ task.task_id }}{% endblock %}
+{% block body %}
+<main class="shell">
+  <section class="hero small">
+    <a class="backlink" href="/app/batches/{{ task.run_id }}">← 回到结算批次</a>
+    <span class="rule">AI 复核任务 · {{ task.task_id }}</span>
+    <h1>
+      {% if task.status == 'done' %}复核已完成
+      {% elif task.status == 'cancelled' %}复核已取消
+      {% elif task.status == 'paused' %}复核已暂停，可恢复
+      {% elif task.status == 'stale' %}源批次已变化，需重新发起
+      {% elif task.status == 'config_changed' %}模型目的地已变化，需重新确认
+      {% else %}复核进行中{% endif %}
+    </h1>
+    <p class="deck">每次模型或工具调用成功就写检查点；进程退出或请求中断后，从第一个未完成调用继续，已完成的步骤不重复执行。</p>
+  </section>
+
+  {% if error %}<div class="alert standalone">{{ error }}</div>{% endif %}
+  {% if task.last_error %}<div class="notice warn standalone">{{ task.last_error }}</div>{% endif %}
+
+  <section class="card">
+    <div class="cardhead"><h2>任务状态</h2><span class="pill {{ 'ok' if task.status == 'done' else 'warn' }}">{{ task.status }}</span></div>
+    <p>本次请求目的地：<code>{{ task.destination or '未记录' }}</code> · 模型：<code>{{ task.model_label or '未记录' }}</code></p>
+    <p class="muted">已落检查点 {{ task.journal|length }} 个 · 模型调用 {{ task.model_calls }} / 8 · 版本 v{{ task.version }}</p>
+    <div class="actionline">
+      {% if task.status == 'done' and task.review_id %}
+      <a class="btn" href="/app/reviews/{{ task.review_id }}">查看复核结果</a>
+      {% endif %}
+      {% if task.status in ('running', 'paused', 'failed') %}
+      <form method="post" action="/app/review-tasks/{{ task.task_id }}/advance">
+        <button class="btn" type="submit">{{ '继续推进' if task.status == 'running' else '恢复并继续' }}</button>
+      </form>
+      <form method="post" action="/app/review-tasks/{{ task.task_id }}/cancel">
+        <button class="btn ghost" type="submit">取消任务</button>
+      </form>
+      {% endif %}
+      {% if task.status == 'config_changed' %}
+      <form method="post" action="/app/review-tasks/{{ task.task_id }}/reconfirm">
+        <button class="btn" type="submit">确认新目的地并继续</button>
+      </form>
+      {% endif %}
+    </div>
+    <p class="fine">取消后不会再发起模型调用；批次版本变化时任务停在 stale，不沿用旧结论。</p>
+  </section>
+
+  <section class="card">
+    <div class="cardhead"><h2>已落库的调用检查点</h2></div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>#</th><th>调用</th><th>状态</th></tr></thead>
+        <tbody>
+          {% for item in task.journal %}
+          <tr><td>{{ loop.index }}</td><td><code>{{ item.kind }}</code></td><td>已完成</td></tr>
+          {% else %}
+          <tr><td colspan="3">还没有落库的调用。</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+{% endblock %}

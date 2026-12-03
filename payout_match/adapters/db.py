@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, UniqueConstraint, create_engine, select
+from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, UniqueConstraint, create_engine, select, update
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 from payout_match.domain.models import BankEntry, MatchDecision, PayoutBatch, PayoutLine
@@ -95,6 +95,19 @@ class AssistantDraftRow(Base):
     fields: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     result: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class Record(Base):
+    """旧 records 表：AI 复核任务检查点沿用这张表（kind=payout-task）。"""
+
+    __tablename__ = "records"
+    id: Mapped[str] = mapped_column(String(24), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(48), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    fields: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    result: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 class PayoutReviewRow(Base):
@@ -537,18 +550,34 @@ class SqlStore:
         result: dict[str, Any],
         expected_revision: int,
     ) -> dict[str, Any]:
-        """只更新复核单，不碰源批次、匹配决定或 CSV。"""
+        """只更新复核单，不碰源批次、匹配决定或 CSV。
+
+        用 revision 条件 UPDATE 单次落库：两个请求同时读到同一 revision 时，
+        只有一个能写入，另一个 rowcount=0 后立刻拿到最新 revision 抛冲突。
+        """
         now = datetime.now(timezone.utc)
         with SessionLocal.begin() as db:
+            changed = db.execute(
+                update(PayoutReviewRow)
+                .where(
+                    PayoutReviewRow.id == review_id,
+                    PayoutReviewRow.revision == int(expected_revision),
+                )
+                .values(
+                    result=result,
+                    status="ok",
+                    revision=int(expected_revision) + 1,
+                    updated_at=now,
+                )
+            )
+            if changed.rowcount != 1:  # type: ignore[attr-defined]
+                row = db.get(PayoutReviewRow, review_id)
+                if row is None:
+                    raise KeyError(review_id)
+                raise RevisionConflict(int(row.revision))
             row = db.get(PayoutReviewRow, review_id)
             if row is None:
                 raise KeyError(review_id)
-            if int(row.revision) != int(expected_revision):
-                raise RevisionConflict(int(row.revision))
-            row.result = result
-            row.status = "ok"
-            row.revision = int(expected_revision) + 1
-            row.updated_at = now
             db.flush()
             return _review_dict(row)
 

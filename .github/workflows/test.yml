@@ -81,7 +81,7 @@ jobs:
           name: ui-evidence
           path: |
             assets/shots/*.png
-            assets/evidence/payout-match-v0.1.4-*
+            assets/evidence/payout-match-v0.1.5-*
             assets/demo.gif
 
   docker:
@@ -104,12 +104,12 @@ jobs:
           context: .
           push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
           tags: |
-            ghcr.io/wushiyi105-jpg/payout-match:0.1.4
+            ghcr.io/wushiyi105-jpg/payout-match:0.1.5
             ghcr.io/wushiyi105-jpg/payout-match:sha-${{ github.sha }}
             ghcr.io/wushiyi105-jpg/payout-match:latest
       - name: container health
         run: |
-          docker run -d --name payout-smoke -p 18000:8000 ghcr.io/wushiyi105-jpg/payout-match:0.1.4
+          docker run -d --name payout-smoke -p 18000:8000 ghcr.io/wushiyi105-jpg/payout-match:0.1.5
           for i in $(seq 1 20); do
             if curl -fsS http://127.0.0.1:18000/health; then
               echo

@@ -39,6 +39,7 @@
     <section class="consent-card pad">
       <div class="eyebrow">数据范围</div>
       <h2>会发送什么</h2>
+      <p class="fine">本次请求目的地：<code>{{ ai.base_url or '未配置' }}</code> · 模型：<code>{{ ai.model or '未配置' }}</code>。只有勾选并提交后才会发出请求。</p>
       <div class="scope-pair">
         <div class="scope-yes">
           <h3>会发送</h3>
