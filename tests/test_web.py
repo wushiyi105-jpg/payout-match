@@ -189,7 +189,7 @@ def test_legacy_routes_307_to_new_workbench(client: TestClient):
 def test_health_reports_real_state(client: TestClient):
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "version": "0.1.7", "batches": 2, "open_items": 8}
+    assert response.json() == {"status": "ok", "version": "0.1.8", "batches": 2, "open_items": 8}
 
 
 class _ReviewStub:
