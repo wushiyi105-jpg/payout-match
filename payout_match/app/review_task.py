@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import threading
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
@@ -172,7 +173,12 @@ def claim_attempt(state: dict[str, Any], checkpoint: Callable[[dict[str, Any], i
     deadline = datetime.fromisoformat(str(latest["deadline_at"]))
     if deadline <= datetime.now(timezone.utc):
         raise TaskBudget("任务超过绝对截止时间；不再发起新的模型调用")
-    attempts = max(int(latest.get("attempts", 0)), int(latest.get("model_calls", 0)), int(state.get("attempts", 0)), int(state.get("model_calls", 0)))
+    attempts = max(
+        int(latest.get("attempts", 0)),
+        int(latest.get("model_calls", 0)),
+        int(state.get("attempts", 0)),
+        int(state.get("model_calls", 0)),
+    )
     if attempts >= MAX_MODEL_CALLS:
         raise TaskBudget("模型调用尝试已达上限 8 次")
     old = int(state["version"])
@@ -182,8 +188,15 @@ def claim_attempt(state: dict[str, Any], checkpoint: Callable[[dict[str, Any], i
     checkpoint(state, old)
 
 
-def _replay(state: dict[str, Any], kind: str, call: Callable[[], Any], save: Callable[[], None],
-            model: bool = False, claim: Callable[[], None] | None = None) -> Any:
+def _replay(
+    state: dict[str, Any],
+    kind: str,
+    call: Callable[[], Any],
+    save: Callable[[], None],
+    model: bool = False,
+    claim: Callable[[], None] | None = None,
+    meta: dict[str, Any] | None = None,
+) -> Any:
     if state["status"] != "running":
         raise TaskCancelled
     index = int(state.get("cursor", 0))
@@ -191,6 +204,8 @@ def _replay(state: dict[str, Any], kind: str, call: Callable[[], Any], save: Cal
         entry = state["journal"][index]
         if entry["kind"] != kind:
             raise RuntimeError(f"检查点顺序不一致：期望 {kind}，实际 {entry['kind']}")
+        if meta is not None and entry.get("meta") is not None and entry["meta"] != meta:
+            raise RuntimeError(f"检查点参数不一致：{kind}")
         state["cursor"] = index + 1
         return entry["result"]
     if model:
@@ -200,7 +215,10 @@ def _replay(state: dict[str, Any], kind: str, call: Callable[[], Any], save: Cal
     result = call()
     if model:
         state["model_calls"] = int(state["model_calls"]) + 1
-    state["journal"].append({"kind": kind, "result": result})
+    entry = {"kind": kind, "result": result}
+    if meta is not None:
+        entry["meta"] = meta
+    state["journal"].append(entry)
     state["cursor"] = index + 1
     state["updated_at"] = now()
     save()
@@ -208,8 +226,7 @@ def _replay(state: dict[str, Any], kind: str, call: Callable[[], Any], save: Cal
 
 
 class _ReplayClient:
-    def __init__(self, inner: Any, state: dict[str, Any], save: Callable[[], None],
-                 claim: Callable[[], None]) -> None:
+    def __init__(self, inner: Any, state: dict[str, Any], save: Callable[[], None], claim: Callable[[], None]) -> None:
         self._inner = inner
         self._state = state
         self._save = save
@@ -219,17 +236,31 @@ class _ReplayClient:
         attr = getattr(self._inner, name)
         if name in MODEL_METHODS:
             return lambda *a, **k: _replay(
-                self._state, "model:" + name, lambda: attr(*a, **k), self._save,
-                model=True, claim=self._claim,
+                self._state,
+                "model:" + name,
+                lambda: attr(*a, **k),
+                self._save,
+                model=True,
+                claim=self._claim,
             )
         return attr
 
 
-
-def _run(state: dict[str, Any], run: dict[str, Any], client: Any, save: Callable[[], None],
-         claim: Callable[[], None]) -> dict[str, Any]:
+def _run(
+    state: dict[str, Any], run: dict[str, Any], client: Any, save: Callable[[], None], claim: Callable[[], None]
+) -> dict[str, Any]:
     def tool(name: str, args: dict[str, Any], context: dict[str, Any]) -> Any:
-        return _replay(state, "tool:" + name, lambda: review_mod.execute_tool(name, args, context), save)
+        return _replay(
+            state,
+            "tool:" + name,
+            lambda: review_mod.execute_tool(name, args, context),
+            save,
+            meta={
+                "tool": name,
+                "args": json.dumps(args, sort_keys=True, ensure_ascii=False, default=str),
+                "source_revision": int(state.get("source_revision", 1)),
+            },
+        )
 
     return review_mod.run_review(
         run, _ReplayClient(client, state, save, claim), model_label=state["model_label"], tool_executor=tool
