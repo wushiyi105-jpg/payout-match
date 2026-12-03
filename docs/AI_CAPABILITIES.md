@@ -66,3 +66,11 @@ uv run python -m payout_match web --port 8000
 ```
 
 打开批次页，点「AI 复核本批」；先在 `/app/settings/ai` 配置并测试模型连接。CI 不调用第三方模型，测试和截图均使用本地桩。
+
+## 第三轮整改（D1–D5）
+
+- **D1 恢复按钮**：暂停/失败任务页表单提交 `/resume`；`/advance` 在暂停态先执行状态转换，再进入驱动。
+- **D2 租约互斥**：模型调用前用 `json_extract` 条件写 + owner token 抢占；未到期租约拒绝第二个执行者，过期才可接管。
+- **D3 配置指纹**：`/reconfirm` 校验页面 hidden 指纹，页面同时展示旧/新目的地与模型；配置变化后旧页面返回 409。
+- **D4 稳定结果 ID**：复核结果 ID 由 `task_id` 决定；column-map 完成态补引用且保存幂等。
+- **D5 真实路由证据**：任务页截图由同提交 uvicorn + SQLite 持久化任务 + Playwright 实际 HTTP 访问生成，记录 URL、任务 ID 与动作状态。

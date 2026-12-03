@@ -28,7 +28,7 @@
       <a class="btn" href="/app/reviews/{{ task.review_id }}">查看复核结果</a>
       {% endif %}
       {% if task.status in ('running', 'paused', 'failed') %}
-      <form method="post" action="/app/review-tasks/{{ task.task_id }}/advance">
+      <form method="post" action="/app/review-tasks/{{ task.task_id }}/{{ 'resume' if task.status in ('paused', 'failed') else 'advance' }}">
         <button class="btn" type="submit">{{ '继续推进' if task.status == 'running' else '恢复并继续' }}</button>
       </form>
       <form method="post" action="/app/review-tasks/{{ task.task_id }}/cancel">
@@ -36,7 +36,10 @@
       </form>
       {% endif %}
       {% if task.status == 'config_changed' %}
+      <p class="fine">原目的地 <code>{{ task.destination or '未记录' }}</code> · 原模型 <code>{{ task.model_label or '未记录' }}</code></p>
+      <p>待确认新目的地 <code>{{ current_destination() }}</code> · 模型 <code>{{ current_model() }}</code></p>
       <form method="post" action="/app/review-tasks/{{ task.task_id }}/reconfirm">
+        <input type="hidden" name="config_fingerprint" value="{{ config_fingerprint() }}">
         <button class="btn" type="submit">确认新目的地并继续</button>
       </form>
       {% endif %}

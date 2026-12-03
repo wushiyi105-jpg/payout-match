@@ -59,3 +59,8 @@ v0.1.4 的全部截图由 `scripts/capture_ui.py` 和 `scripts/capture_review_v0
 - 真实用户试用、真实弱网、手机软键盘展开、真实平台/银行接口未实测。
 - 真实模型连接未用开发者 Key 代验；AI 页只验证未配置/错误态，模型建议由用户自己 Key 触发。v0.1.4 的回款复核截图使用本地 OpenAI 兼容测试桩，真实模型质量、费用和用户试用未验证。
 - 未做多币种换算；截图中的币种为 CNY。
+
+## 真实路由截图（D5）
+
+- 截图不是离线模板渲染：同提交启动 uvicorn，SQLite 中创建真实暂停任务，Playwright 访问 `/app/review-tasks/{task_id}`。
+- 宽度：1280 / 768 / 390 / 360；证据 JSON 同时记录取消 POST、恢复 POST 与完成态页面检查。

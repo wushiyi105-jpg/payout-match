@@ -48,7 +48,14 @@ TEMPLATES = Jinja2Templates(directory=str(ROOT / "templates"))
 TEMPLATES.env.globals["config_fingerprint"] = (
     lambda: review_task.config_fingerprint(settings_store.ai_config() or {})
 )
+TEMPLATES.env.globals["current_destination"] = lambda: review_task.destination_label(settings_store.ai_config() or {})
+TEMPLATES.env.globals["current_model"] = lambda: (settings_store.ai_config() or {}).get("model", "")
 TEMPLATES.env.globals["p"] = PRODUCT
+try:
+    _dist_version = __import__("importlib.metadata", fromlist=["version"]).version
+    PRODUCT["version"] = _dist_version(PRODUCT.get("slug") or PRODUCT["name"].lower())
+except Exception:
+    pass
 
 app = FastAPI(title=PRODUCT["name"])
 app.mount("/static", StaticFiles(directory=str(ROOT / "static")), name="static")
@@ -517,7 +524,6 @@ def review_task_page(request: Request, task_id: str):
         {"task": state, "view": view, "stale": stale},
     )
 
-
 @app.post("/app/review-tasks/{task_id}/advance")
 def review_task_advance(task_id: str):
     state = review_task.get_task(task_id)
@@ -531,6 +537,13 @@ def review_task_advance(task_id: str):
         return RedirectResponse(f"/app/review-tasks/{task_id}", status_code=303)
     if state["status"] == "done":
         return RedirectResponse(f"/app/reviews/{_save_completed_review(state)}", status_code=303)
+    if state["status"] in ("paused", "failed"):
+        try:
+            review_task.resume_task(state)
+        except review_task.TaskConflict:
+            pass
+        state = review_task.get_task(task_id) or state
+
     try:
         state = _drive_task(state, view, config)
     except review_task.TaskConflict:
@@ -538,7 +551,6 @@ def review_task_advance(task_id: str):
     if state["status"] == "done":
         return RedirectResponse(f"/app/reviews/{_save_completed_review(state)}", status_code=303)
     return RedirectResponse(f"/app/review-tasks/{task_id}", status_code=303)
-
 
 @app.post("/app/review-tasks/{task_id}/cancel")
 def review_task_cancel(task_id: str):
@@ -550,9 +562,8 @@ def review_task_cancel(task_id: str):
             pass
     return RedirectResponse(f"/app/review-tasks/{task_id}", status_code=303)
 
-
 @app.post("/app/review-tasks/{task_id}/reconfirm")
-def review_task_reconfirm(task_id: str):
+def review_task_reconfirm(task_id: str, config_fingerprint: str = Form("")):
     state = review_task.get_task(task_id)
     if state is None:
         return RedirectResponse("/app/batches", status_code=303)
@@ -560,13 +571,19 @@ def review_task_reconfirm(task_id: str):
     config = settings_store.ai_config()
     if view is None or config is None:
         return RedirectResponse(f"/app/review-tasks/{task_id}", status_code=303)
+    if state["status"] != "config_changed":
+        return RedirectResponse(f"/app/review-tasks/{task_id}", status_code=303)
+    if config_fingerprint != review_task.config_fingerprint(config):
+        return PlainTextResponse("确认页已过期；请重新打开任务页后再确认。", status_code=409)
+    expected = int(state["version"])
+    state["version"] = expected + 1
     state["status"] = "running"
     state["config_fingerprint"] = review_task.config_fingerprint(config)
     state["destination"] = review_task.destination_label(config)
     state["model_label"] = config["model"]
     state["deadline_at"] = (datetime.now(timezone.utc) + review_task.TASK_TTL).isoformat()
     state["last_error"] = ""
-    review_task.save_task(state, int(state["version"]))
+    review_task.save_task(state, expected)
     return RedirectResponse(f"/app/review-tasks/{task_id}", status_code=303)
 
 
@@ -579,7 +596,6 @@ def review_task_resume(task_id: str):
         except review_task.TaskConflict:
             pass
     return review_task_advance(task_id)
-
 
 @app.get("/app/reviews/{review_id}", response_class=HTMLResponse)
 def review_detail(request: Request, review_id: str, saved: int = 0):
@@ -835,7 +851,7 @@ def health():
     data = dashboard()
     return {
         "status": "ok",
-        "version": "0.1.10",
+        "version": "0.1.11",
         "batches": data["totals"]["batch_count"],
         "open_items": data["totals"]["open_count"],
     }

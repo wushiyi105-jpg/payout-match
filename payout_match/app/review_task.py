@@ -14,7 +14,7 @@ from typing import Any, Callable
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-from sqlalchemy import update
+from sqlalchemy import select, text, update
 
 from payout_match.adapters.db import Record, SessionLocal
 from payout_match.app import review as review_mod
@@ -122,6 +122,22 @@ def get_task(task_id: str) -> dict[str, Any] | None:
 
 def save_task(state: dict[str, Any], expected: int) -> None:
     with SessionLocal.begin() as db:
+        latest = db.execute(
+            select(Record.result).where(Record.id == state["task_id"], Record.kind == TASK_KIND)
+        ).scalar_one_or_none()
+        if latest is not None:
+            lease_until = str(latest.get("lease_until") or "")
+            lease_owner = str(latest.get("lease_owner") or "")
+            if (
+                state.get("status") == "running"
+                and lease_until > now()
+                and lease_owner
+                and lease_owner != str(state.get("lease_owner") or "")
+            ):
+                raise TaskConflict(state["task_id"])
+        if state.get("status") != "running":
+            state.pop("lease_owner", None)
+            state.pop("lease_until", None)
         changed = db.execute(
             update(Record)
             .where(
@@ -182,10 +198,37 @@ def claim_attempt(state: dict[str, Any], checkpoint: Callable[[dict[str, Any], i
     if attempts >= MAX_MODEL_CALLS:
         raise TaskBudget("模型调用尝试已达上限 8 次")
     old = int(state["version"])
-    state["attempts"] = attempts + 1
-    state["version"] = old + 1
-    state["lease_until"] = (datetime.now(timezone.utc) + timedelta(minutes=2)).isoformat()
-    checkpoint(state, old)
+    current_owner = str(latest.get("lease_owner") or "")
+    active = str(latest.get("lease_until") or "") > now()
+    if active and current_owner and current_owner != str(state.get("lease_owner") or ""):
+        raise TaskConflict(state["task_id"])
+    owner = current_owner if active else uuid4().hex
+    lease_until = (datetime.now(timezone.utc) + timedelta(minutes=2)).isoformat()
+    candidate = dict(state)
+    candidate["attempts"] = attempts + 1
+    candidate["version"] = old + 1
+    candidate["lease_owner"] = owner
+    candidate["lease_until"] = lease_until
+    # 租约 CAS：只有旧版本仍未到期（或已过期）时才允许抢占，避免两个进程先后
+    # 读到同一版本后都发出模型请求。checkpoint 参数仅为兼容旧调用签名。
+    del checkpoint
+    with SessionLocal.begin() as db:
+        claimed = db.execute(
+            update(Record)
+            .where(
+                Record.id == state["task_id"],
+                Record.kind == TASK_KIND,
+                text(
+                    "json_extract(result, '$.version') = :old AND "
+                    "(coalesce(json_extract(result, '$.lease_until'), '') <= :now "
+                    "OR json_extract(result, '$.lease_owner') = :owner)"
+                ).bindparams(old=old, now=now(), owner=owner),
+            )
+            .values(result=candidate, status=candidate["status"])
+        )
+        if claimed.rowcount != 1:  # type: ignore[attr-defined]
+            raise TaskConflict(state["task_id"])
+    state.update(candidate)
 
 
 def _replay(
