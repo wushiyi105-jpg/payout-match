@@ -5,7 +5,7 @@ description = "平台结算与银行到账双边对账：真实 CSV 导入、列
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
-authors = [{name = "Loreta Klohs"}]
+authors = [{name = "大钊"}]
 dependencies = [
   "fastapi>=0.115,<1",
   "uvicorn>=0.30,<1",

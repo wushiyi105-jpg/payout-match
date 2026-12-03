@@ -151,4 +151,4 @@ uv run python scripts/capture_ui.py
 
 ## 许可与作者
 
-MIT。作者：Loreta Klohs · 邮箱 LoretaKlohs@outlook.com。
+MIT。作者：大钊 · 手机 17382987315。
