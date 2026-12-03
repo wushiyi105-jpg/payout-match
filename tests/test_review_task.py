@@ -177,3 +177,79 @@ def test_same_planner_changes_action_when_observation_changes():
     assert run_review(dirty, ObservationPlanner())["tool_trace"][1]["tool"] == "unresolved_items"
     clean_trace = run_review(clean, ObservationPlanner())["tool_trace"]
     assert [step["tool"] for step in clean_trace] == ["batch_context", "finish"]
+
+
+class FeedbackPlanner(FakeReviewModel):
+    """同一批次里按首步计数、待核对清单和错误改选动作。"""
+
+    def plan_trace(self, context, history):
+        last = history[-1]
+        if last["tool"] == "batch_context":
+            counts = last.get("result", {}).get("counts") or {}
+            if int(counts.get("open_count", 0)) > 0:
+                return {"action": "unresolved_items", "args": {}, "reason": "读到待核对，读清单"}
+            return {"action": "finish", "args": {}, "reason": "工具返回无待核对，结束"}
+        if last["tool"] == "unresolved_items":
+            if last.get("error"):
+                return {"action": "close_basis", "args": {}, "reason": "待核对清单读取失败，改看关批依据"}
+            items = last.get("result", {}).get("items") or []
+            if items:
+                first = items[0]
+                return {
+                    "action": "item_context",
+                    "args": {"item": f"{first['target']}:{first['id']}"},
+                    "reason": "读到待核对明细，核对第一条",
+                }
+            return {"action": "close_basis", "args": {}, "reason": "工具返回无待核对，改看关批依据"}
+        return {"action": "finish", "args": {}, "reason": "资料足够"}
+
+
+def test_same_planner_branches_on_controlled_tool_result(monkeypatch):
+    import payout_match.app.review as review_mod
+
+    view = batch_view("b-261125-a")
+    assert view is not None
+    real = review_mod.execute_tool
+    mode = {"value": "dirty"}
+
+    def controlled(name, args, context):
+        if name == "batch_context":
+            out = real(name, args, context)
+            if mode["value"] == "clean":
+                out["counts"] = {**out["counts"], "open_count": 0}
+            return out
+        if name == "unresolved_items":
+            if mode["value"] == "error":
+                raise review_mod.ReviewError("待核对清单暂时不可读")
+            if mode["value"] == "clean":
+                return {
+                    "items": [],
+                    "count": 0,
+                    "blocking_count": 0,
+                    "blocking_ids": [],
+                    "blocking_targets": [],
+                    "blocking_kinds": [],
+                    "summary": "没有待核对项。",
+                }
+        return real(name, args, context)
+
+    monkeypatch.setattr(review_mod, "execute_tool", controlled)
+    model = FeedbackPlanner()
+
+    dirty = run_review(view, model)
+    assert dirty["tool_trace"][0]["result"]["counts"]["open_count"] > 0
+    assert dirty["tool_trace"][1]["tool"] == "unresolved_items"
+    assert dirty["tool_trace"][2]["tool"] == "item_context"
+    first = dirty["tool_trace"][1]["result"]["items"][0]
+    assert dirty["tool_trace"][2]["args"]["item"] == f"{first['target']}:{first['id']}"
+
+    mode["value"] = "clean"
+    clean = run_review(view, model)
+    assert clean["tool_trace"][0]["result"]["counts"]["open_count"] == 0
+    assert clean["tool_trace"][1]["tool"] == "finish"
+
+    mode["value"] = "error"
+    failed = run_review(view, model)
+    assert failed["tool_trace"][1]["tool"] == "unresolved_items"
+    assert "不可读" in failed["tool_trace"][1]["error"]
+    assert failed["tool_trace"][2]["tool"] == "close_basis"
