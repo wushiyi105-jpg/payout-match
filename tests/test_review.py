@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 
 from payout_match.adapters.db import store
@@ -14,6 +16,7 @@ from payout_match.app.review import (
 from payout_match.app.service import batch_view
 from payout_match.domain.matching import reconcile
 from payout_match.domain.models import BankEntry, MatchDecision, PayoutBatch, PayoutLine
+from payout_match.ports.store import RevisionConflict
 
 
 def _clean_view() -> dict:
@@ -166,3 +169,26 @@ def test_store_review_revision_is_isolated_from_batch():
     with pytest.raises(RevisionConflict):
         store.update_review(review_id, {"memo": {"title": "t3"}}, 1)
     assert batch_view("b-261125-a")["batch"].revision == view["batch"].revision
+
+def test_concurrent_memo_save_same_revision_only_one_wins():
+    review_id = "payout-review-race01"
+    store.save_review(
+        "b-261125-a",
+        {"source": {"batch_id": "b-261125-a"}, "memo": {"title": "t", "body": "b"}},
+        review_id,
+    )
+
+    def save(body: str) -> str:
+        try:
+            store.update_review(review_id, {"source": {"batch_id": "b-261125-a"}, "memo": {"title": "t", "body": body}}, 1)
+            return "ok"
+        except RevisionConflict:
+            return "conflict"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(save, ["first", "second"]))
+    assert sorted(results) == ["conflict", "ok"]
+    latest = store.get_review(review_id)
+    assert latest is not None
+    assert latest["revision"] == 2
+    assert latest["result"]["memo"]["body"] in ("first", "second")

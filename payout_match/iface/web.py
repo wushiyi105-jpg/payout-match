@@ -820,7 +820,7 @@ def health():
     data = dashboard()
     return {
         "status": "ok",
-        "version": "0.1.5",
+        "version": "0.1.6",
         "batches": data["totals"]["batch_count"],
         "open_items": data["totals"]["open_count"],
     }
