@@ -4,6 +4,13 @@ from fastapi.testclient import TestClient
 
 from payout_match.app.service import batch_view
 
+
+def _fp() -> str:
+    from payout_match.iface import web
+
+    return web.review_task.config_fingerprint(web.settings_store.ai_config() or {})
+
+
 PLATFORM = """订单号,结算金额,结算日期
 O-7001,88.00,2026-11-28
 O-7002,-8.00,2026-11-28
@@ -182,7 +189,7 @@ def test_legacy_routes_307_to_new_workbench(client: TestClient):
 def test_health_reports_real_state(client: TestClient):
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "version": "0.1.6", "batches": 2, "open_items": 8}
+    assert response.json() == {"status": "ok", "version": "0.1.7", "batches": 2, "open_items": 8}
 
 
 class _ReviewStub:
@@ -240,7 +247,10 @@ def test_review_consent_run_export_and_stale_memo(client: TestClient, monkeypatc
     assert "不会发送" in consent.text
     assert "AI 复核本批" in client.get("/app/batches/b-261125-a").text
 
-    run = client.post("/app/batches/b-261125-a/review")
+    run = client.post(
+        "/app/batches/b-261125-a/review",
+        data={"confirm_send": "yes", "config_fingerprint": _fp()},
+    )
     assert run.status_code == 303
     location = run.headers["location"]
     assert location.startswith("/app/reviews/payout-review-")

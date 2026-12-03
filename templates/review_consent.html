@@ -60,7 +60,7 @@
       </div>
       <p class="fine">判断只针对本机这份对账结果；不验证银行流水真伪、平台结算完整性、对方付款用途或真实到账时间。模型不会替你接受匹配、标差异或关批。</p>
       <form method="post" action="/app/batches/{{ view.batch.id }}/review" class="consent-form" data-review-form>
-        <label class="checkline"><input type="checkbox" name="confirm_send" required data-review-consent> 我确认把上述本批对账摘要发送到当前配置的模型，用于生成复核判断和复核单。</label>
+        <label class="checkline"><input type="hidden" name="config_fingerprint" value="{{ config_fingerprint() }}"><input type="checkbox" name="confirm_send" required data-review-consent> 我确认把上述本批对账摘要发送到当前配置的模型，用于生成复核判断和复核单。</label>
         <div class="hero-actions">
           <button class="btn" type="submit" {% if not configured %}disabled{% endif %} data-review-submit>生成回款复核单</button>
           <a class="btn ghost" href="/app/batches/{{ view.batch.id }}">取消</a>

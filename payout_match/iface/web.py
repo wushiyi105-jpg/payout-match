@@ -6,7 +6,6 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
 
 from fastapi import FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
@@ -46,6 +45,9 @@ SETTINGS_PATH = Path(os.getenv("PAYOUT_MATCH_SETTINGS", str(ROOT / "data" / "set
 SLUG = PRODUCT.get("slug") or PRODUCT.get("repo") or "payout-match"
 settings_store = SettingsStore(SETTINGS_PATH, default_unit="CNY")
 TEMPLATES = Jinja2Templates(directory=str(ROOT / "templates"))
+TEMPLATES.env.globals["config_fingerprint"] = (
+    lambda: review_task.config_fingerprint(settings_store.ai_config() or {})
+)
 TEMPLATES.env.globals["p"] = PRODUCT
 
 app = FastAPI(title=PRODUCT["name"])
@@ -254,6 +256,9 @@ def _drive_task(state: dict[str, Any], view: dict[str, Any], config: dict[str, s
     state = review_task.drive(
         state, view, build_model_client(config), config, save, source_version=_batch_token(view)
     )
+    if state["status"] == "done" and not state.get("review_id"):
+        _save_completed_review(state)
+        return state
     expected = int(state["version"])
     state["version"] = expected + 1
     review_task.save_task(state, expected)
@@ -268,7 +273,7 @@ def _save_completed_review(state: dict[str, Any]) -> str:
     memo = dict(result.get("memo") or {})
     memo["saved_at"] = datetime.now(timezone.utc).isoformat()
     result["memo"] = memo
-    review_id = f"payout-review-{uuid4().hex[:10]}"
+    review_id = f"payout-review-{state['task_id']}"
     store.save_review(str(state["run_id"]), result, review_id)
     expected = int(state["version"])
     state["version"] = expected + 1
@@ -468,12 +473,16 @@ def review_consent(request: Request, batch_id: str):
 
 
 @app.post("/app/batches/{batch_id}/review", response_class=HTMLResponse)
-def review_run(request: Request, batch_id: str):
+def review_run(request: Request, batch_id: str, confirm_send: str = Form(""), config_fingerprint: str = Form("")):
     view = batch_view(batch_id)
     if view is None:
         return _not_found(request, "找不到这个结算批次。")
+    if confirm_send not in {"yes", "on", "1"}:
+        return _render_review_consent(request, view, error="请先核对发送范围并勾选确认，再发送给模型。", status_code=400)
     try:
         config = settings_store.ai_config()
+        if config is None or config_fingerprint != review_task.config_fingerprint(config):
+            return _render_review_consent(request, view, error="确认页已过期；请重新打开确认页后再发送。", status_code=409)
         if config is None:
             return _render_review_consent(
                 request,
@@ -563,6 +572,12 @@ def review_task_reconfirm(task_id: str):
 
 @app.post("/app/review-tasks/{task_id}/resume")
 def review_task_resume(task_id: str):
+    state = review_task.get_task(task_id)
+    if state is not None:
+        try:
+            review_task.resume_task(state)
+        except review_task.TaskConflict:
+            pass
     return review_task_advance(task_id)
 
 
@@ -820,7 +835,7 @@ def health():
     data = dashboard()
     return {
         "status": "ok",
-        "version": "0.1.6",
+        "version": "0.1.7",
         "batches": data["totals"]["batch_count"],
         "open_items": data["totals"]["open_count"],
     }

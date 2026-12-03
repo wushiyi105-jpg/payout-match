@@ -1,6 +1,6 @@
 [project]
 name = "payout-match"
-version = "0.1.6"
+version = "0.1.7"
 description = "平台结算与银行到账双边对账：真实 CSV 导入、列映射、逐笔接受差异、未平导出。"
 readme = "README.md"
 requires-python = ">=3.10"

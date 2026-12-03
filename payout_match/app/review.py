@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import re
 from datetime import datetime, timezone
-from typing import Any, Literal
+from typing import Any, Callable, Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -654,13 +654,13 @@ def _parse_memo(
 
 
 def run_review(
-    view: dict[str, Any],
-    client: ModelClient,
-    model_label: str = "",
+    view: dict[str, Any], client: ModelClient, model_label: str = "", tool_executor: Callable[..., Any] | None = None
 ) -> dict[str, Any]:
+    tool_call = tool_executor or execute_tool
+
     context = build_context(view)
     public = _public_context(context)
-    first = execute_tool("batch_context", {}, context)
+    first = tool_call("batch_context", {}, context)
     history: list[dict[str, Any]] = [
         {
             "step": 1,
@@ -710,7 +710,7 @@ def run_review(
             )
             break
         try:
-            tool_result = execute_tool(decision.action, decision.args, context)
+            tool_result = tool_call(decision.action, decision.args, context)
         except ReviewError as exc:
             stop_reason = "tool_error"
             history.append(

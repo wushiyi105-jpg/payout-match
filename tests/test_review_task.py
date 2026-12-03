@@ -90,8 +90,7 @@ def test_failure_resumes_without_replaying_finished_tool(monkeypatch):
     assert executed == ["batch_context"]
     assert len(state["journal"]) == 1
 
-    state["status"] = "running"
-    state["last_error"] = ""
+    state = review_task.resume_task(state)
     state = _drive(state, run, model)
     assert state["status"] == "done", state.get("last_error")
     # 首步 batch_context 只真实执行过一次，恢复时走检查点重放。
