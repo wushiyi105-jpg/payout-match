@@ -214,11 +214,22 @@ def main() -> None:
             proc.kill()
 
 
+def _ffmpeg() -> str:
+    import shutil
+
+    found = shutil.which("ffmpeg")
+    if found:
+        return found
+    import imageio_ffmpeg
+
+    return imageio_ffmpeg.get_ffmpeg_exe()
+
+
 def _make_gif(video: Path) -> None:
     target = ROOT / "assets" / "demo.gif"
     subprocess.run(
         [
-            "ffmpeg",
+            _ffmpeg(),
             "-y",
             "-i",
             str(video),
