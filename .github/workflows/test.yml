@@ -81,7 +81,7 @@ jobs:
           name: ui-evidence
           path: |
             assets/shots/*.png
-            assets/evidence/payout-match-v0.1.11-*
+            assets/evidence/payout-match-v0.1.12-*
             assets/demo.gif
 
   docker:
@@ -106,7 +106,7 @@ jobs:
           load: true
           tags: |
             payout-smoke:ci
-            ghcr.io/wushiyi105-jpg/payout-match:0.1.11
+            ghcr.io/wushiyi105-jpg/payout-match:0.1.12
             ghcr.io/wushiyi105-jpg/payout-match:sha-${{ github.sha }}
             ghcr.io/wushiyi105-jpg/payout-match:latest
       - name: container health
