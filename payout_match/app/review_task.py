@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import threading
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 from urllib.parse import urlsplit
@@ -24,8 +23,6 @@ TASK_KIND = "payout-task"
 MAX_MODEL_CALLS = 8
 TASK_TTL = timedelta(minutes=15)
 MODEL_METHODS = {"plan_trace", "judge_trace", "explain_trace", "generate_memo"}
-_LOCKS: dict[str, threading.Lock] = {}
-_LOCKS_GUARD = threading.Lock()
 
 
 class TaskCancelled(Exception):
@@ -63,11 +60,6 @@ def destination_label(config: dict[str, str]) -> str:
     if parts.port:
         host = f"{host}:{parts.port}"
     return f"{parts.scheme}://{host}{parts.path.rstrip('/')}" if host else "未配置"
-
-
-def _lock(task_id: str) -> threading.Lock:
-    with _LOCKS_GUARD:
-        return _LOCKS.setdefault(task_id, threading.Lock())
 
 
 def new_task(run: dict[str, Any], config: dict[str, str], key: str, source_version: str = "") -> dict[str, Any]:
@@ -121,6 +113,8 @@ def get_task(task_id: str) -> dict[str, Any] | None:
 
 
 def save_task(state: dict[str, Any], expected: int) -> None:
+    payload = dict(state)
+    execution_owner = str(payload.pop("_execution_owner", "") or "")
     with SessionLocal.begin() as db:
         latest = db.execute(
             select(Record.result).where(Record.id == state["task_id"], Record.kind == TASK_KIND)
@@ -129,15 +123,16 @@ def save_task(state: dict[str, Any], expected: int) -> None:
             lease_until = str(latest.get("lease_until") or "")
             lease_owner = str(latest.get("lease_owner") or "")
             if (
-                state.get("status") == "running"
+                payload.get("status") == "running"
+                and str(latest.get("status") or "") == "running"
                 and lease_until > now()
                 and lease_owner
-                and lease_owner != str(state.get("lease_owner") or "")
+                and lease_owner != execution_owner
             ):
                 raise TaskConflict(state["task_id"])
-        if state.get("status") != "running":
-            state.pop("lease_owner", None)
-            state.pop("lease_until", None)
+        if payload.get("status") != "running":
+            payload.pop("lease_owner", None)
+            payload.pop("lease_until", None)
         changed = db.execute(
             update(Record)
             .where(
@@ -145,10 +140,11 @@ def save_task(state: dict[str, Any], expected: int) -> None:
                 Record.kind == TASK_KIND,
                 Record.result["version"].as_integer() == expected,
             )
-            .values(result=state, status=state["status"], updated_at=datetime.now(timezone.utc))
+            .values(result=payload, status=payload["status"], updated_at=datetime.now(timezone.utc))
         )
         if changed.rowcount != 1:  # type: ignore[attr-defined]
             raise TaskConflict(state["task_id"])
+
 
 
 def resume_task(state: dict[str, Any]) -> dict[str, Any]:
@@ -175,7 +171,9 @@ def cancel_task(state: dict[str, Any], expected: int) -> dict[str, Any]:
     return state
 
 
-def claim_attempt(state: dict[str, Any], checkpoint: Callable[[dict[str, Any], int], None]) -> None:
+def claim_attempt(
+    state: dict[str, Any], checkpoint: Callable[[dict[str, Any], int], None], owner: str = ""
+) -> None:
     """在发起模型调用前占住这一次执行权和 attempt。
 
     读取数据库中的最新任务，而不是只看当前进程里的 state：另一请求取消、另一
@@ -198,11 +196,12 @@ def claim_attempt(state: dict[str, Any], checkpoint: Callable[[dict[str, Any], i
     if attempts >= MAX_MODEL_CALLS:
         raise TaskBudget("模型调用尝试已达上限 8 次")
     old = int(state["version"])
+    execution_owner = str(owner or state.get("_execution_owner") or "")
     current_owner = str(latest.get("lease_owner") or "")
     active = str(latest.get("lease_until") or "") > now()
-    if active and current_owner and current_owner != str(state.get("lease_owner") or ""):
+    if active and current_owner and current_owner != execution_owner:
         raise TaskConflict(state["task_id"])
-    owner = current_owner if active else uuid4().hex
+    owner = current_owner if active else execution_owner or uuid4().hex
     lease_until = (datetime.now(timezone.utc) + timedelta(minutes=2)).isoformat()
     candidate = dict(state)
     candidate["attempts"] = attempts + 1
@@ -212,6 +211,8 @@ def claim_attempt(state: dict[str, Any], checkpoint: Callable[[dict[str, Any], i
     # 租约 CAS：只有旧版本仍未到期（或已过期）时才允许抢占，避免两个进程先后
     # 读到同一版本后都发出模型请求。checkpoint 参数仅为兼容旧调用签名。
     del checkpoint
+    persisted = dict(candidate)
+    persisted.pop("_execution_owner", None)
     with SessionLocal.begin() as db:
         claimed = db.execute(
             update(Record)
@@ -224,11 +225,12 @@ def claim_attempt(state: dict[str, Any], checkpoint: Callable[[dict[str, Any], i
                     "OR json_extract(result, '$.lease_owner') = :owner)"
                 ).bindparams(old=old, now=now(), owner=owner),
             )
-            .values(result=candidate, status=candidate["status"])
+            .values(result=persisted, status=candidate["status"])
         )
         if claimed.rowcount != 1:  # type: ignore[attr-defined]
             raise TaskConflict(state["task_id"])
     state.update(candidate)
+
 
 
 def _replay(
@@ -335,6 +337,8 @@ def drive(
         state["last_error"] = "任务超过 15 分钟预算；可恢复后继续"
         return state
     state["cursor"] = 0
+    execution_owner = uuid4().hex
+    state["_execution_owner"] = execution_owner
 
     def save() -> None:
         old = int(state["version"])
@@ -342,31 +346,29 @@ def drive(
         checkpoint(state, old)
 
     def claim() -> None:
-        claim_attempt(state, checkpoint)
+        claim_attempt(state, checkpoint, owner=execution_owner)
 
-    with _lock(state["task_id"]):
-        try:
-            result = _run(state, run, client, save, claim)
-        except TaskCancelled:
-            state["status"] = "cancelled"
-            state["last_error"] = "已取消；不会再有模型调用"
-        except TaskBudget as exc:
-            state["status"] = "paused"
-            state["last_error"] = str(exc)
-        except ModelError as exc:
-            state["status"] = "paused"
-            state["last_error"] = exc.message
-        except review_mod.ReviewError as exc:
-            state["status"] = "paused"
-            state["last_error"] = str(exc)
-        except Exception as exc:  # 未预期异常也要留检查点
-            state["status"] = "paused"
-            state["last_error"] = f"未预期错误：{type(exc).__name__}: {exc}"
-        else:
-            state["result"] = result
-            state["status"] = "done"
+    try:
+        result = _run(state, run, client, save, claim)
+    except TaskCancelled:
+        state["status"] = "cancelled"
+        state["last_error"] = "已取消；不会再有模型调用"
+    except TaskBudget as exc:
+        state["status"] = "paused"
+        state["last_error"] = str(exc)
+    except ModelError as exc:
+        state["status"] = "paused"
+        state["last_error"] = exc.message
+    except review_mod.ReviewError as exc:
+        state["status"] = "paused"
+        state["last_error"] = str(exc)
+    except Exception as exc:  # 未预期异常也要留检查点
+        state["status"] = "paused"
+        state["last_error"] = f"未预期错误：{type(exc).__name__}: {exc}"
+    else:
+        state["result"] = result
+        state["status"] = "done"
     return state
-
 
 __all__ = [
     "MAX_MODEL_CALLS",
