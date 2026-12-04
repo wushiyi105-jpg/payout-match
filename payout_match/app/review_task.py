@@ -146,7 +146,6 @@ def save_task(state: dict[str, Any], expected: int) -> None:
             raise TaskConflict(state["task_id"])
 
 
-
 def resume_task(state: dict[str, Any]) -> dict[str, Any]:
     """把 paused/failed 任务原子地改回 running，保留检查点和版本。"""
     if state.get("status") not in ("paused", "failed"):
@@ -174,9 +173,7 @@ def cancel_task(state: dict[str, Any], expected: int) -> dict[str, Any]:
     return state
 
 
-def claim_attempt(
-    state: dict[str, Any], checkpoint: Callable[[dict[str, Any], int], None], owner: str = ""
-) -> None:
+def claim_attempt(state: dict[str, Any], checkpoint: Callable[[dict[str, Any], int], None], owner: str = "") -> None:
     """在发起模型调用前占住这一次执行权和 attempt。
 
     读取数据库中的最新任务，而不是只看当前进程里的 state：另一请求取消、另一
@@ -233,7 +230,6 @@ def claim_attempt(
         if claimed.rowcount != 1:  # type: ignore[attr-defined]
             raise TaskConflict(state["task_id"])
     state.update(candidate)
-
 
 
 def _replay(
@@ -372,6 +368,7 @@ def drive(
         state["result"] = result
         state["status"] = "done"
     return state
+
 
 __all__ = [
     "MAX_MODEL_CALLS",
